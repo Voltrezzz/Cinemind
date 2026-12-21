@@ -3,28 +3,118 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, StrictBool, StrictInt
 
 from .catalog import Catalog
 from .config import Settings
 from .recommendation import METHOD, Recommender
 from .semantic import MODEL_ID, SEMANTIC_METHOD, SemanticSearch, SemanticUnavailable
+from .profiles import Profiles, SESSION_SECONDS
+from .personalization import rank as personal_rank
+
+
+COOKIE = "cinemind_session"
+
+
+class Credentials(BaseModel):
+    username: str = Field(min_length=3, max_length=32)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class Preference(BaseModel):
+    rating: StrictInt | None = Field(ge=1, le=5)
+    watchlisted: StrictBool
 
 
 def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None = None) -> FastAPI:
     db = catalog or Catalog(Settings.from_env().database_url)
     semantic_search = semantic or SemanticSearch()
+    profiles = Profiles(db)
 
     @asynccontextmanager
     async def lifespan(app):
         db.init()
         yield
 
-    app = FastAPI(title="Cinemind Catalog API", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="Cinemind Catalog API", version="0.4.0", lifespan=lifespan)
     static = Path(__file__).resolve().parents[1] / "web"
     app.mount("/static", StaticFiles(directory=static), name="static")
+
+    @app.middleware("http")
+    async def private_routes(request: Request, call_next):
+        private = request.url.path.startswith(("/api/auth/", "/api/me"))
+        if private and request.method not in {"GET", "HEAD", "OPTIONS"}:
+            # Cross-origin forms cannot send this header, and no CORS is enabled.
+            if request.headers.get("X-Cinemind-Action") != "1":
+                return Response(status_code=403, headers={"Cache-Control": "no-store"})
+        response = await call_next(request)
+        if private:
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def require_profile(request):
+        profile = profiles.session(request.cookies.get(COOKIE))
+        if not profile:
+            raise HTTPException(401, "Sign in first")
+        return profile
+
+    def start_session(request, response, profile):
+        profiles.logout(request.cookies.get(COOKIE))
+        token = profiles.create_session(profile["id"])
+        response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True,
+                            secure=request.url.scheme == "https", samesite="strict", path="/")
+        return {"username": profile["username"]}
+
+    @app.post("/api/auth/register", status_code=201)
+    def register(body: Credentials, request: Request, response: Response):
+        try:
+            profile = profiles.register(body.username, body.password)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        return start_session(request, response, profile)
+
+    @app.post("/api/auth/login")
+    def login(body: Credentials, request: Request, response: Response):
+        profile = profiles.authenticate(body.username, body.password)
+        if not profile:
+            raise HTTPException(401, "Invalid username or password")
+        return start_session(request, response, profile)
+
+    @app.post("/api/auth/logout")
+    def logout(request: Request, response: Response):
+        profiles.logout(request.cookies.get(COOKIE))
+        response.delete_cookie(COOKIE, path="/")
+        return {"status": "signed out"}
+
+    @app.get("/api/me")
+    def me(request: Request):
+        profile = require_profile(request)
+        return {"username": profile["username"]}
+
+    @app.get("/api/me/preferences")
+    def preferences(request: Request):
+        profile = require_profile(request)
+        return {"items": [{"movie": movie.as_dict(), **pref}
+                          for mid, pref in profiles.preferences(profile["id"]).items()
+                          if (movie := db.get(mid)) is not None]}
+
+    @app.put("/api/me/preferences/{movie_id}")
+    def save_preference(movie_id: int, body: Preference, request: Request):
+        profile = require_profile(request)
+        try:
+            profiles.save(profile["id"], movie_id, body.rating, body.watchlisted)
+        except KeyError:
+            raise HTTPException(404, "Movie not found") from None
+        return {"rating": body.rating, "watchlisted": body.watchlisted}
+
+    @app.get("/api/me/recommendations")
+    def personalized(request: Request, limit: int = Query(10, ge=1, le=50),
+                     source: Literal["auto", "tmdb", "demo"] = "auto"):
+        profile = require_profile(request)
+        return personal_rank(db.semantic_movies(source), profiles.preferences(profile["id"]), limit)
 
     @app.get("/", include_in_schema=False)
     def home():

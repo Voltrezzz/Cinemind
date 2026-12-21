@@ -4,6 +4,7 @@ from pathlib import Path
 import sqlite3
 
 from .models import Movie
+from .profiles import SCHEMA as PROFILE_SCHEMA
 
 
 SCHEMA = (
@@ -69,7 +70,7 @@ class Catalog:
 
     def init(self):
         with self.connection() as conn:
-            for statement in SCHEMA:
+            for statement in (*SCHEMA, *PROFILE_SCHEMA):
                 self.execute(conn, statement)
 
     def upsert(self, movies: list[Movie]) -> int:

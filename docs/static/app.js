@@ -1,5 +1,6 @@
-import { previewRequest } from "./preview.mjs?v=d6b6e1362b6d";
-import { createBrowserSearch } from "./semantic.mjs?v=d6b6e1362b6d";
+import { previewRequest } from "./preview.mjs?v=1457126eff28";
+import { createBrowserSearch } from "./semantic.mjs?v=1457126eff28";
+import { rankPreview, readPreferences, savePreference } from "./personalization.mjs?v=1457126eff28";
 
 const form = document.querySelector("#filters");
 const semanticForm = document.querySelector("#semantic-search");
@@ -20,6 +21,12 @@ let detailRequest;
 let previewData;
 const browserSearch = createBrowserSearch();
 const isDemo = document.body.dataset.catalog === "demo";
+const accountForm = document.querySelector("#account-form");
+const profileActions = document.querySelector("#profile-actions");
+const profileStatus = document.querySelector("#profile-status");
+let profile = null;
+let preferences = {};
+let view = "browse";
 if (isDemo) document.querySelector("#semantic-hint").textContent =
   "First search downloads a model; inference runs in your browser on fictional movies.";
 
@@ -32,7 +39,7 @@ function element(tag, text, className) {
 
 function getPreviewData() {
     if (!previewData) {
-      previewData = fetch(new URL("./catalog.json?v=d6b6e1362b6d", import.meta.url))
+      previewData = fetch(new URL("./catalog.json?v=1457126eff28", import.meta.url))
         .then(response => {
           if (!response.ok) throw new Error("Demo data unavailable");
           return response.json();
@@ -51,6 +58,121 @@ async function json(path, signal) {
   const response = await fetch(path, {signal});
   if (!response.ok) throw new Error("Request failed (" + response.status + ")");
   return response.json();
+}
+
+async function privateRequest(path, method = "GET", body) {
+  const response = await fetch(path, {method, credentials:"same-origin", cache:"no-store",
+    headers:{"X-Cinemind-Action":"1", ...(body ? {"Content-Type":"application/json"} : {})},
+    ...(body ? {body:JSON.stringify(body)} : {})});
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(typeof error.detail === "string" ? error.detail : `Request failed (${response.status})`);
+  }
+  return response.json();
+}
+
+function renderProfile() {
+  document.querySelector("#profile-mode").textContent = isDemo ? "Local preview profile" : (profile?.username || "Guest");
+  document.querySelector("#profile-info").textContent = isDemo
+    ? "Rate or save a movie to tailor your picks. Your preferences stay in this browser; no account is created."
+    : profile ? "Rate or save movies to tailor your recommendations." : "Sign in or create an account to save movies and personalize your recommendations. New passwords must be at least 12 characters.";
+  accountForm.hidden = isDemo || Boolean(profile);
+  profileActions.hidden = !profile;
+  document.querySelector("#sign-out").hidden = isDemo || !profile;
+}
+
+async function refreshPreferences() {
+  if (isDemo) {
+    preferences = readPreferences(localStorage);
+    const data = await getPreviewData();
+    return data.movies.filter(movie => preferences[movie.id]).map(movie => ({movie, ...preferences[movie.id]}));
+  }
+  const data = await privateRequest("/api/me/preferences");
+  preferences = Object.fromEntries(data.items.map(({movie, rating, watchlisted}) => [movie.id, {rating, watchlisted}]));
+  return data.items;
+}
+
+async function initializeProfile() {
+  try {
+    if (isDemo) profile = {username:"Local preview"};
+    else profile = await privateRequest("/api/me");
+    await refreshPreferences();
+  } catch (error) {
+    profile = null;
+    preferences = {};
+    if (isDemo) profileStatus.textContent = "Local profile unavailable. Check browser storage settings.";
+  }
+  renderProfile();
+}
+
+accountForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const mode = event.submitter?.value === "register" ? "register" : "login";
+  const buttons = accountForm.querySelectorAll("button");
+  buttons.forEach(button => button.disabled = true);
+  profileStatus.textContent = "Working...";
+  try {
+    profile = await privateRequest("/api/auth/" + mode, "POST", Object.fromEntries(new FormData(accountForm)));
+    accountForm.reset();
+    await refreshPreferences();
+    profileStatus.textContent = "Signed in.";
+    renderProfile();
+  } catch (error) { profileStatus.textContent = error.message; }
+  finally { buttons.forEach(button => button.disabled = false); }
+});
+
+document.querySelector("#sign-out").addEventListener("click", async () => {
+  try {
+    await privateRequest("/api/auth/logout", "POST");
+    profile = null;
+    preferences = {};
+    renderProfile();
+    profileStatus.textContent = "Signed out.";
+    loadMovies();
+  } catch (error) { profileStatus.textContent = error.message; }
+});
+
+function preferenceControls(movie) {
+  const section = element("section", null, "preference-section");
+  section.append(element("h3", "Your preferences"));
+  if (!profile) {
+    section.append(element("p", isDemo ? "Local profile unavailable." : "Sign in to rate or save this movie."));
+    return section;
+  }
+  let pref = preferences[movie.id] || {rating:null, watchlisted:false};
+  const actions = element("div", null, "preference-actions");
+  const label = element("label", "Your rating (out of 5)");
+  const select = element("select");
+  for (const [value, text] of [["", "Not rated"], ["1", "1 — Disliked"], ["2", "2 — Below average"], ["3", "3 — Neutral"], ["4", "4 — Liked"], ["5", "5 — Loved"]]) {
+    const option = element("option", text); option.value = value; select.append(option);
+  }
+  label.append(select);
+  const save = element("button"); save.type = "button";
+  const message = element("p", ""); message.setAttribute("role", "status");
+  function update() {
+    select.value = pref.rating ?? "";
+    save.textContent = pref.watchlisted ? "Remove from watchlist" : "Add to watchlist";
+    save.setAttribute("aria-pressed", String(pref.watchlisted));
+  }
+  async function persist(next) {
+    select.disabled = save.disabled = true;
+    try {
+      if (isDemo) preferences = savePreference(localStorage, movie.id, next);
+      else {
+        await privateRequest("/api/me/preferences/" + movie.id, "PUT", next);
+        if (next.rating === null && !next.watchlisted) delete preferences[movie.id];
+        else preferences[movie.id] = next;
+      }
+      pref = next;
+      message.textContent = "Saved. Your recommendations have been updated.";
+      if (view === "personal" || view === "library") loadProfileView(view);
+    } catch (error) { message.textContent = "Could not save: " + error.message; }
+    finally { update(); select.disabled = save.disabled = false; }
+  }
+  select.addEventListener("change", () => persist({...pref, rating:select.value ? Number(select.value) : null}));
+  save.addEventListener("click", () => persist({...pref, watchlisted:!pref.watchlisted}));
+  update(); actions.append(label, save); section.append(actions, message);
+  return section;
 }
 
 function meta(movie) {
@@ -73,7 +195,7 @@ function poster(movie) {
   return img;
 }
 
-function card(movie, similarity) {
+function card(movie, similarity, reason) {
   const button = element("button", null, "card");
   button.type = "button";
   button.setAttribute("aria-label", "View " + movie.title);
@@ -82,6 +204,7 @@ function card(movie, similarity) {
     element("div", movie.genres.join(" · "), "tags"));
   if (typeof similarity === "number") body.append(
     element("div", "Similarity " + similarity.toFixed(3), "semantic-score"));
+  if (reason) body.append(element("div", reason, "reason"));
   button.append(poster(movie), body);
   button.addEventListener("click", () => showMovie(movie.id));
   return button;
@@ -97,6 +220,7 @@ async function showMovie(id) {
     if (request.signal.aborted) return;
     content.replaceChildren(element("h2", movie.title), meta(movie),
       element("p", movie.genres.join(" · ")), element("p", movie.overview || "No overview available."));
+    content.append(preferenceControls(movie));
   } catch (err) {
     if (err.name !== "AbortError") content.replaceChildren(element("p", "Could not load movie details."));
     return;
@@ -135,6 +259,7 @@ async function showMovie(id) {
 }
 
 async function loadMovies(page = 1) {
+  view = "browse";
   catalogRequest?.abort();
   const request = catalogRequest = new AbortController();
   heading.textContent = "Discover movies";
@@ -150,7 +275,7 @@ async function loadMovies(page = 1) {
     currentPage = data.page;
     totalPages = data.total_pages;
     count.textContent = data.total + (data.total === 1 ? " movie" : " movies");
-    grid.replaceChildren(...data.items.map(card));
+    grid.replaceChildren(...data.items.map(movie => card(movie)));
     status.textContent = data.items.length ? "" :
       (document.body.dataset.catalog === "demo"
         ? "No demo movies match. Change your filters to explore the sample catalog."
@@ -174,6 +299,7 @@ async function loadSemantic() {
   const query = semanticInput.value.trim();
   const submit = semanticForm.querySelector("button");
   if (!query || submit.disabled) return;
+  view = "semantic";
   submit.disabled = true;
   catalogRequest?.abort();
   const request = catalogRequest = new AbortController();
@@ -213,6 +339,39 @@ async function loadSemantic() {
   }
 }
 
+async function loadProfileView(mode) {
+  if (!profile) return;
+  view = mode;
+  catalogRequest?.abort();
+  const request = catalogRequest = new AbortController();
+  heading.textContent = mode === "library" ? "My library" : "Recommended for you";
+  count.textContent = ""; status.textContent = "Loading...";
+  grid.replaceChildren(); pagination.hidden = true; grid.setAttribute("aria-busy", "true");
+  try {
+    const library = await refreshPreferences();
+    if (request.signal.aborted) return;
+    if (mode === "library") {
+      grid.replaceChildren(...library.map(item => card(item.movie, undefined,
+        [item.watchlisted ? "Watchlist" : "", item.rating ? `Rated ${item.rating}/5` : ""].filter(Boolean).join(" · "))));
+      count.textContent = `${library.length} saved or rated`;
+      status.textContent = library.length ? "" : "Open a movie and add it to your watchlist or rate it to build your library.";
+    } else {
+      const data = isDemo ? rankPreview(await getPreviewData(), preferences) : await privateRequest("/api/me/recommendations");
+      if (request.signal.aborted) return;
+      grid.replaceChildren(...data.items.map(item => card(item.movie, undefined,
+        item.because.length ? "Because of " + item.because.join(", ") : "")));
+      count.textContent = `${data.items.length} picks`;
+      status.textContent = !data.items.length ? "You have saved or rated every available movie." : data.personalized
+        ? "Ranked using your ratings, watchlist and movie metadata. Saved or rated films are excluded."
+        : "Popular, highly rated movies to get you started. Rate or save films to personalize your picks.";
+    }
+  } catch (error) { if (!request.signal.aborted) status.textContent = "Could not load your profile: " + error.message; }
+  finally { if (!request.signal.aborted) grid.setAttribute("aria-busy", "false"); }
+}
+
+document.querySelector("#for-you").addEventListener("click", () => loadProfileView("personal"));
+document.querySelector("#library").addEventListener("click", () => loadProfileView("library"));
+
 semanticForm.addEventListener("submit", event => { event.preventDefault(); loadSemantic(); });
 form.addEventListener("submit", event => { event.preventDefault(); loadMovies(); });
 prev.addEventListener("click", () => { if (currentPage > 1) loadMovies(currentPage - 1); });
@@ -229,3 +388,4 @@ json("/api/genres").then(data => {
   }
 }).catch(() => { /* catalog error is reported by loadMovies */ });
 loadMovies();
+initializeProfile();

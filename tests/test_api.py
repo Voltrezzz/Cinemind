@@ -9,6 +9,39 @@ from cinemind.demo import DEMO_MOVIES
 
 @unittest.skipUnless(find_spec("fastapi") and find_spec("httpx"), "Install the test extra")
 class APITests(unittest.TestCase):
+    def test_accounts_and_private_preferences(self):
+        from fastapi.testclient import TestClient
+        from cinemind.api import create_app
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Catalog("sqlite:///" + str(Path(tmp) / "profiles.db"))
+            db.init()
+            db.upsert(DEMO_MOVIES)
+            app = create_app(db)
+            headers = {"X-Cinemind-Action": "1"}
+            with TestClient(app) as a, TestClient(app) as b:
+                self.assertEqual(a.get("/api/me").status_code, 401)
+                creds = {"username": "viewer_a", "password": "example-password-123"}
+                self.assertEqual(a.post("/api/auth/register", json=creds).status_code, 403)
+                response = a.post("/api/auth/register", json=creds, headers=headers)
+                self.assertEqual(response.status_code, 201)
+                self.assertIn("HttpOnly", response.headers["set-cookie"])
+                self.assertIn("SameSite=strict", response.headers["set-cookie"])
+                self.assertEqual(a.get("/api/me").headers["cache-control"], "no-store")
+                self.assertEqual(b.post("/api/auth/register", json={**creds, "username":"viewer_b"}, headers=headers).status_code, 201)
+                pref = {"rating": 5, "watchlisted": True}
+                self.assertEqual(a.put("/api/me/preferences/-1", json=pref, headers=headers).status_code, 200)
+                self.assertEqual(a.put("/api/me/preferences/-1", json={**pref, "rating": 6}, headers=headers).status_code, 422)
+                self.assertEqual(a.put("/api/me/preferences/99999", json=pref, headers=headers).status_code, 404)
+                self.assertEqual(b.get("/api/me/preferences").json()["items"], [])
+                self.assertEqual(a.get("/api/me/preferences").json()["items"][0]["rating"], 5)
+                self.assertTrue(a.get("/api/me/recommendations").json()["personalized"])
+                self.assertFalse(b.get("/api/me/recommendations").json()["personalized"])
+                self.assertEqual(a.post("/api/auth/logout", headers=headers).status_code, 200)
+                self.assertEqual(a.get("/api/me/preferences").status_code, 401)
+                self.assertEqual(a.post("/api/auth/login", json=creds, headers=headers).status_code, 200)
+                self.assertEqual(a.get("/api/me/preferences").json()["items"][0]["rating"], 5)
+
     def test_catalog_routes(self):
         from fastapi.testclient import TestClient
         from cinemind.api import create_app

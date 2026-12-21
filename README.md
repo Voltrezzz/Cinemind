@@ -2,7 +2,7 @@
 
 **A movie discovery and recommendation engine.**
 
-Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. This repository contains **Phase 1 — Catalog Foundation**, **Phase 2 — Content-Based Recommendations**, and **Phase 3 — Semantic Movie Search**. Personalization and RAG are planned for later milestones.
+Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. **Phases 1–4 are implemented:** catalog foundation, content recommendations, semantic movie search, and personalization. Retrieval-grounded explanations are planned next.
 
 ## Phase 1
 
@@ -32,17 +32,26 @@ Select a movie in the catalog interface to see its recommendations. Learn the al
 
 See the [Phase 3 technical guide](docs/phase-3.md) for architecture and limitations.
 
+## Phase 4
+
+- Create a full-app account, sign in and sign out with a server-side session.
+- Save movies to a watchlist, rate them from 1 to 5, and view your library.
+- Rank unseen movies with a hybrid of signed TF-IDF affinity, catalog ratings and popularity, with a cold-start fallback and evidence from liked/saved films.
+- Keep preferences isolated by account; the GitHub Pages preview uses browser-local preferences rather than a real account.
+
+Try opening **The Last Signal**, rating it 5/5, and opening **For you**. Remove a rating by choosing **Not rated**. See the [Phase 4 guide](docs/phase-4.md) for the formula, sessions, and deployment limitations.
+
 ## Run locally
 
 ### Hosted preview (GitHub Pages)
 
-The [Cinemind preview](https://voltrezzz.github.io/Cinemind/) uses six fictional demo records and recommendations precomputed by the same Python TF-IDF engine. It also has browser-based semantic search, which downloads a public model and performs inference locally. Search queries are not sent to a text-generation API. The preview does not fetch live TMDB data or run Python on GitHub Pages.
+The [Cinemind preview](https://voltrezzz.github.io/Cinemind/) uses six fictional demo records and recommendations precomputed by the same Python TF-IDF engine. It also has browser-based semantic search, which downloads a public model and performs inference locally. Search queries are not sent to a text-generation API. Ratings and watchlists stay in browser local storage; no account is created. The preview does not fetch live TMDB data or run Python on GitHub Pages.
 
 Regenerate the static site from the project root:
 
 ```powershell
 uv run python -m cinemind.export_preview
-node --test tests/test_preview.mjs tests/test_semantic.mjs
+node --test tests/test_preview.mjs tests/test_semantic.mjs tests/test_personalization.mjs
 ```
 
 Publish the `main` branch's `/docs` folder in GitHub Pages settings. To view the same output locally, run `uv run python -m http.server 8001 --directory docs --bind 127.0.0.1` and open http://127.0.0.1:8001/.
@@ -128,6 +137,13 @@ The PostgreSQL database is persisted in a Docker volume and its port is bound on
 | GET | /api/movies/{id} | Display one movie |
 | GET | /api/movies/{id}/recommendations?limit=10 | Similar movies with cosine scores and feature evidence |
 | GET | /api/semantic-search?q=description&limit=10 | Natural-language search with dense embedding similarity |
+| POST | /api/auth/register, /api/auth/login | Create account or start session |
+| POST | /api/auth/logout | Revoke current session |
+| GET | /api/me, /api/me/preferences | Current profile and saved/rated movies |
+| PUT | /api/me/preferences/{movie_id} | Set rating and watchlist state |
+| GET | /api/me/recommendations | Hybrid personalized recommendations |
+
+For account mutations, send `X-Cinemind-Action: 1` along with JSON and the current session cookie. Preference bodies are `{"rating": 5, "watchlisted": true}` with `rating: null` to clear. The account API is development-only until production security and HTTP integration testing are complete.
 
 `/api/movies?q=signal&genre=Thriller&min_rating=8&sort=rating&page=1&page_size=12`
 
@@ -152,6 +168,8 @@ Browser   <--  FastAPI REST endpoints  <------------+
 | cinemind/evaluation.py | Precision, recall, MRR and baseline benchmark |
 | cinemind/semantic.py | MiniLM encoder, FAISS vector index, cached semantic retrieval |
 | cinemind/semantic_evaluation.py | Semantic versus lexical query evaluation |
+| cinemind/profiles.py | Account, revoked/expiring session and preference persistence |
+| cinemind/personalization.py | Signed user affinity, popularity and quality blend |
 | web/ | Phase 1 browse/search interface |
 | tests/ | Database, mocked provider and API tests |
 
@@ -174,7 +192,7 @@ uv run python -m cinemind.evaluation
 1. Catalog foundation (this milestone)
 2. Content-based TF-IDF and cosine similarity recommendation engine with evaluation (implemented; real-data evaluation pending)
 3. Semantic search with embeddings and vector retrieval (implemented; real-data evaluation pending)
-4. Personalization, accounts and hybrid ranking
+4. Personalization, accounts and hybrid ranking (implemented; HTTP and real-data evaluation pending)
 5. Retrieval-grounded recommendation explanations
 6. Full React + TypeScript cinematic frontend
 7. Backend optimization, security and reliability

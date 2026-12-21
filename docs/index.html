@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111316">
   <title>Cinemind — Movie Catalog</title>
-  <link rel="stylesheet" href="./static/style.css?v=d6b6e1362b6d">
-  <script type="module" src="./static/app.js?v=d6b6e1362b6d"></script>
+  <link rel="stylesheet" href="./static/style.css?v=1457126eff28">
+  <script type="module" src="./static/app.js?v=1457126eff28"></script>
 </head>
 <body data-catalog="demo">
   <header class="topbar">
@@ -18,6 +18,22 @@
       <p class="eyebrow">DEMO CATALOG</p>
       <h1>Find your<br>next film<span>.</span></h1>
       <p>Explore six fictional movies and discover related films using Cinemind’s TF-IDF recommendations.</p>
+    </section>
+    <section class="profile-panel" aria-labelledby="profile-title">
+      <div class="profile-heading"><h2 id="profile-title">Your cinema</h2><span id="profile-mode"></span></div>
+      <p id="profile-info">Checking profile...</p>
+      <form id="account-form" hidden>
+        <label>Username <input name="username" required minlength="3" maxlength="32" autocomplete="username" placeholder="Username"></label>
+        <label>Password <input name="password" type="password" required maxlength="128" autocomplete="current-password" placeholder="Password"></label>
+        <button type="submit" class="apply" value="login">Sign in</button>
+        <button type="submit" value="register">Create account</button>
+      </form>
+      <div class="profile-actions" id="profile-actions" hidden>
+        <button type="button" id="for-you" class="apply">For you</button>
+        <button type="button" id="library">My library</button>
+        <button type="button" id="sign-out" hidden>Sign out</button>
+      </div>
+      <p id="profile-status" role="status" aria-live="polite"></p>
     </section>
     <form id="semantic-search" class="semantic-form" aria-label="AI semantic search">
       <div class="semantic-label">
@@ -51,7 +67,7 @@
     </section>
   </main>
   <footer>
-    <span>Cinemind · Phase 3 preview</span>
+    <span>Cinemind · Phase 4 preview</span>
     <span>Fictional sample data · Recommendations calculated in Python at export time.</span>
     <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">The Movie Database</a>
   </footer>

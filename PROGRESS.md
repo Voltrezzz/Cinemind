@@ -58,6 +58,20 @@ The standard-library implementation makes the math transparent and avoids uninst
 
 The local environment still lacks FastAPI, Sentence Transformers and FAISS. Tests verify the algorithmic plumbing with injected encoders; they do not validate trained-model accuracy. The public preview uses a quantized browser model and does not require the Python server.
 
+## Phase 4: Personalization
+
+- [x] Persist users, expiring/revocable sessions, ratings and watchlists with SQLite/PostgreSQL-compatible schema.
+- [x] Add local account registration/login/logout, hashed passwords and session tokens, authenticated profile routes, and account-scoped preferences.
+- [x] Blend positive/negative TF-IDF affinity with popularity and catalog-rating priors; exclude already rated or saved films and support cold start.
+- [x] Implement watchlist/rating controls, My library, and For you; the Pages preview stores preferences only in the browser.
+- [x] Export the exact Python pairwise similarity matrix and test browser/Python ranking parity.
+- [x] Pass 33 Python tests and 10 JavaScript tests, including session expiry and isolation.
+- [ ] Run authored HTTP integration tests with FastAPI/httpx available (three skipped).
+- [ ] Verify PostgreSQL adapter, live TMDB and real-world recommendation quality.
+- [ ] Before exposing accounts publicly, add rate limiting, HTTPS/proxy configuration, recovery flows, monitoring and deployment security review.
+
+The preview is static and uses fictional data. It creates no real accounts; browser preferences are not synchronized across devices. The full-app account implementation is for local development, not a production-ready authentication system. Hybrid ranking is content-based, not collaborative filtering or learned user embeddings; its weights are heuristics.
+
 ### Next phase
 
-Phase 4 will introduce authenticated user profiles, watchlists, rating history, and a hybrid personalized ranker. Complete live TMDB ingestion and real-model evaluation before making production-quality claims.
+Phase 5 will add retrieval-grounded recommendation explanations, referencing catalog evidence rather than inventing movie facts.

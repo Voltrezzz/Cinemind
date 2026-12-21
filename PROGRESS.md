@@ -10,7 +10,7 @@
 - [x] Add fictional demo dataset, setup documentation and automated tests.
 - [x] Pass 10 core tests with Python 3.14, including mocked TMDB import and SQLite query tests.
 - [x] Verify Python compilation, JavaScript syntax, repeated demo seeding and catalog search.
-- [ ] Verify live TMDB import with an actual user-provided API token.
+- [x] Verify live TMDB import with an actual user-provided API token (subsequently confirmed during Phase 6).
 - [ ] Install project dependencies and exercise FastAPI endpoints in this environment.
 - [ ] Run database tests against PostgreSQL.
 
@@ -67,7 +67,7 @@ The local environment still lacks FastAPI, Sentence Transformers and FAISS. Test
 - [x] Export the exact Python pairwise similarity matrix and test browser/Python ranking parity.
 - [x] Pass 33 Python tests and 10 JavaScript tests, including session expiry and isolation.
 - [ ] Run authored HTTP integration tests with FastAPI/httpx available (three skipped).
-- [ ] Verify PostgreSQL adapter, live TMDB and real-world recommendation quality.
+- [ ] Verify PostgreSQL adapter and independently labeled real-world recommendation quality (live TMDB import confirmed during Phase 6).
 - [ ] Before exposing accounts publicly, add rate limiting, HTTPS/proxy configuration, recovery flows, monitoring and deployment security review.
 
 The preview is static and uses fictional data. It creates no real accounts; browser preferences are not synchronized across devices. The full-app account implementation is for local development, not a production-ready authentication system. Hybrid ranking is content-based, not collaborative filtering or learned user embeddings; its weights are heuristics.
@@ -80,9 +80,9 @@ The preview is static and uses fictional data. It creates no real accounts; brow
 - [x] Replace numeric rating selection with interactive five-star controls, provide a decorated audience score, render similarity percentages, and adopt a dark crimson/charcoal palette.
 - [x] Verify 37 passing Python tests (3 HTTP tests skipped), all 10 JavaScript tests, and JavaScript syntax.
 - [x] Render the static preview in Brave and manually verify details, percentage labels, expanded evidence, rating, personalized results, library and clear-rating interaction.
-- [ ] Import real TMDB movies with a configured API read token and independently evaluate recommendation quality.
+- [x] Import real TMDB movies with a configured API read token (confirmed during Phase 6); independent relevance evaluation remains pending.
 - [ ] Run full HTTP integration tests and real semantic inference once dependencies can be installed.
-- [ ] Publish the regenerated preview to GitHub Pages; it was not pushed during this phase.
+- [x] Commit the regenerated static preview to GitHub main (Phase 5–6 synchronization commit `5676a6e`; Pages deployment itself not rechecked).
 
 Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an LLM or claim generative RAG. The phase retains the intentionally fictional static dataset because no live TMDB credentials are configured. The new UI palette is a scoped polish pass; the React/TypeScript rebuild remains Phase 6.
 
@@ -101,6 +101,18 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 
 **Checkpoint:** the new frontend source exists, but no React build is available. The legacy frontend and regenerated static demo remain usable. A live import succeeded in the user's separate downloaded copy. The token and database remain private, and neither is part of the repository.
 
+## Phase 7: Backend optimization, security and reliability
+
+- [x] Cache fitted content models by committed catalog revision and source; preserve personalized ranking isolation and invalidate on imports.
+- [x] Keep separate source-specific semantic indexes and reutilize catalog snapshots; batch profile library lookups and add database indexes.
+- [x] Add bounded per-peer request limits, 16 KiB streamed mutation body cap, private-route protections, frontend CSP and secure-cookie configuration.
+- [x] Run read-only real-catalog performance and top-five parity diagnostic: 194 movies, 20 queries, 8.118 ms cold median vs 0.822 ms warm median, identical rankings. No relevance accuracy claim.
+- [x] Add tests for cache behavior, metadata migration and security safeguards; add full HTTP integration cases.
+- [x] Pass 48 runnable Python tests and 10 JavaScript adapter tests; 4 HTTP tests were authored but skipped in the standard-library environment.
+- [ ] Run full HTTP integration tests: Python packages are available in the user's downloaded copy, but the restricted test process hung while creating Windows asyncio loopback sockets.
+- [ ] Verify the built React UI, real embedding inference, PostgreSQL and independently labeled recommendation relevance.
+- [ ] Production deployment, distributed controls, monitoring, account recovery and security review.
+
 ### Next action
 
-Complete React build and visual validation; Phase 7 will improve backend optimization, security and reliability while retaining the working legacy interface.
+Phase 8: deployment, CI/CD and architecture documentation, after completing build and deployment validation. Avoid publishing the authenticated API until the production security controls and integration checks are complete.

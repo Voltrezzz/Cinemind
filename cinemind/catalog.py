@@ -27,6 +27,10 @@ SCHEMA = (
     "CREATE INDEX IF NOT EXISTS idx_movies_year ON movies(release_year)",
     "CREATE INDEX IF NOT EXISTS idx_movies_rating ON movies(rating)",
     "CREATE INDEX IF NOT EXISTS idx_genres ON movie_genres(genre)",
+    "CREATE INDEX IF NOT EXISTS idx_movies_source_votes ON movies(source, vote_count DESC, id)",
+    "CREATE INDEX IF NOT EXISTS idx_movies_source_rating ON movies(source, rating DESC, vote_count DESC, id)",
+    "CREATE INDEX IF NOT EXISTS idx_movies_source_year ON movies(source, release_year DESC, id)",
+    "CREATE TABLE IF NOT EXISTS catalog_revision (id INTEGER PRIMARY KEY CHECK (id = 1), revision BIGINT NOT NULL)",
 )
 
 SORTS = {
@@ -73,6 +77,7 @@ class Catalog:
         with self.connection() as conn:
             for statement in (*SCHEMA, *PROFILE_SCHEMA):
                 self.execute(conn, statement)
+            self.execute(conn, "INSERT INTO catalog_revision(id, revision) VALUES (1, 0) ON CONFLICT(id) DO NOTHING")
             # Non-destructive migration for databases created in Phases 1-5.
             if self.postgres:
                 self.execute(conn, "ALTER TABLE movies ADD COLUMN IF NOT EXISTS backdrop_path TEXT")
@@ -97,6 +102,8 @@ class Catalog:
                 for genre in sorted(set(movie.genres)):
                     self.execute(conn, "INSERT INTO movie_genres(movie_id, genre) VALUES (?, ?)",
                                  (movie.id, genre))
+            if movies:
+                self.execute(conn, "UPDATE catalog_revision SET revision=revision+1 WHERE id=1")
         return len(movies)
 
     def _movie(self, row, genres) -> Movie:
@@ -120,6 +127,31 @@ class Catalog:
             rows = self.execute(conn, "SELECT * FROM movies WHERE id=?", (movie_id,)).fetchall()
             movies = self._attach_genres(conn, rows)
             return movies[0] if movies else None
+
+    def get_many(self, movie_ids) -> dict[int, Movie]:
+        """Batch library lookups rather than issuing a query for every movie."""
+        ids = list(dict.fromkeys(movie_ids))
+        result = {}
+        with self.connection() as conn:
+            for offset in range(0, len(ids), 500):
+                batch = ids[offset:offset + 500]
+                placeholders = ",".join("?" for _ in batch)
+                rows = self.execute(conn, f"SELECT * FROM movies WHERE id IN ({placeholders})", batch).fetchall()
+                result.update({movie.id: movie for movie in self._attach_genres(conn, rows)})
+        return result
+
+    def revision_and_source(self, source="auto", movie_id=None) -> tuple[int, str | None]:
+        """Resolve cache identity with one inexpensive, consistent query."""
+        with self.connection() as conn:
+            if movie_id is not None:
+                row = self.execute(conn, "SELECT revision, (SELECT source FROM movies WHERE id=?) FROM catalog_revision WHERE id=1", (movie_id,)).fetchone()
+            elif source == "auto":
+                row = self.execute(conn, "SELECT revision, CASE WHEN EXISTS (SELECT 1 FROM movies WHERE source='tmdb') THEN 'tmdb' ELSE 'demo' END FROM catalog_revision WHERE id=1").fetchone()
+            elif source in {"tmdb", "demo"}:
+                row = self.execute(conn, "SELECT revision, ? FROM catalog_revision WHERE id=1", (source,)).fetchone()
+            else:
+                raise ValueError("Invalid catalog source")
+        return row[0], row[1]
 
     def source_counts(self) -> dict[str, int]:
         with self.connection() as conn:

@@ -91,3 +91,30 @@ class APITests(unittest.TestCase):
                 self.assertEqual(result.json()["items"][0]["movie"]["id"], -1)
                 self.assertEqual(client.get("/api/semantic-search?q=%20").status_code, 422)
                 self.assertEqual(client.get("/api/semantic-search?q=film&source=tmdb").json()["items"], [])
+
+    def test_phase7_protections_and_cache_invalidation(self):
+        from dataclasses import replace
+        from fastapi.testclient import TestClient
+        from cinemind.api import create_app
+        from cinemind.config import Settings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Catalog("sqlite:///" + str(Path(tmp) / "phase7.db"))
+            db.init()
+            db.upsert(DEMO_MOVIES)
+            headers = {"X-Cinemind-Action": "1"}
+            with TestClient(create_app(db, settings=Settings(db.url, "", True)), base_url="https://testserver") as client:
+                self.assertIn("frame-ancestors 'none'", client.get("/").headers["content-security-policy"])
+                creds = {"username":"secure_viewer", "password":"example-password-123"}
+                created = client.post("/api/auth/register", json=creds, headers=headers)
+                self.assertEqual(created.status_code, 201)
+                self.assertIn("Secure", created.headers["set-cookie"])
+                self.assertEqual(client.get("/api/me").status_code, 200)
+                self.assertEqual(client.post("/api/auth/login", content=b"x" * 17000, headers=headers).status_code, 413)
+                first = client.get("/api/movies/-1/recommendations").json()
+                db.upsert([replace(DEMO_MOVIES[0], id=-999, title="New match")])
+                updated = client.get("/api/movies/-1/recommendations").json()
+                self.assertEqual(updated["catalog_size"], first["catalog_size"] + 1)
+                for _ in range(8):
+                    self.assertEqual(client.post("/api/auth/login", json={}, headers=headers).status_code, 422)
+                self.assertEqual(client.post("/api/auth/login", json={}, headers=headers).status_code, 429)

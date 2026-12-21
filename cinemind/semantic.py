@@ -81,8 +81,7 @@ class SemanticSearch:
         self.encoder_factory = encoder_factory
         self.index_factory = index_factory
         self.encoder = None
-        self.index = None
-        self.fingerprint = None
+        self.indexes = {}
         self.lock = Lock()
 
     def search(self, movies: list[Movie], query: str, limit: int = 10) -> list[dict]:
@@ -97,18 +96,20 @@ class SemanticSearch:
         if len({m.id for m in movies}) != len(movies):
             raise ValueError("Movie IDs must be unique")
         fingerprint = tuple((m.id, movie_document(m)) for m in movies)
+        source = movies[0].source
         with self.lock:
             try:
                 if self.encoder is None:
                     self.encoder = self.encoder_factory()
-                if self.fingerprint != fingerprint:
+                previous = self.indexes.get(source)
+                if previous is None or previous[0] != fingerprint:
                     vectors = self.encoder.encode([text for _, text in fingerprint])
                     if len(vectors) != len(movies):
                         raise ValueError("Encoder returned the wrong number of vectors")
-                    self.index = self.index_factory(vectors)
-                    self.fingerprint = fingerprint
+                    self.indexes[source] = (fingerprint, self.index_factory(vectors))
+                index = self.indexes[source][1]
                 query_vectors = self.encoder.encode([query])
-                ranked = self.index.search(query_vectors[0], min(limit, len(movies)))
+                ranked = index.search(query_vectors[0], min(limit, len(movies)))
             except (ImportError, OSError, RuntimeError) as exc:
                 if isinstance(exc, SemanticUnavailable):
                     raise

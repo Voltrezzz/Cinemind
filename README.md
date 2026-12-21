@@ -2,7 +2,7 @@
 
 **A movie discovery and recommendation engine.**
 
-Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. **Phases 1-5 are implemented. Phase 6 source is implemented:** React/TypeScript frontend and expanded TMDB integration; dependency installation, build, and live data verification remain pending.
+Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. **Phases 1-5 are implemented; Phase 6 source is implemented and live TMDB ingestion verified in a local copy. Phase 7 adds catalog caching, request hardening and a repeatable performance benchmark.** Full frontend build and deployment validation remain separate milestones.
 
 ## Phase 1
 
@@ -51,6 +51,18 @@ Try opening **The Last Signal**, rating it 5/5, and opening **For you**. Remove 
 See the [Phase 5 guide](docs/phase-5.md). The explanations are deterministic, extractive and retrieval-grounded, not LLM-generated RAG.
 
 ## Run locally
+
+### Phase 7: performance and API hardening
+
+The backend reuses a fitted content model until a successful catalog import changes the database revision; personal ranking remains account-specific. Source-specific semantic indexes avoid re-embedding when switching between real and demo catalogs. API request limits, bounded body buffering, security response headers and an HTTPS-only cookie option are described in [the Phase 7 guide](docs/phase-7.md).
+
+Run a local model timing and ranking parity diagnostic after importing real movies:
+
+```powershell
+uv run python -m cinemind.benchmark --source tmdb
+```
+
+The benchmark compares fitting per query with reusing a trained TF-IDF model. It is not end-to-end HTTP latency or relevance accuracy. A separate existing SQLite catalog can be tested without modification using `--sqlite-readonly PATH`.
 
 ### Phase 6: React frontend with real TMDB movies
 
@@ -230,8 +242,8 @@ uv run python -m cinemind.evaluation
 3. Semantic search with embeddings and vector retrieval (implemented; real-data evaluation pending)
 4. Personalization, accounts and hybrid ranking (implemented; HTTP and real-data evaluation pending)
 5. Retrieval-grounded recommendation explanations (implemented; real-data evaluation pending)
-6. Full React + TypeScript cinematic frontend and expanded TMDB integration (source implemented; build and live import pending)
-7. Backend optimization, security and reliability
+6. Full React + TypeScript cinematic frontend and expanded TMDB integration (source implemented; live import verified locally, build validation pending)
+7. Backend optimization, security and reliability (implemented local safeguards and benchmark; production security review pending)
 8. Deployment, CI/CD and architecture documentation
 
 ## TMDB attribution

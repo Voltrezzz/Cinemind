@@ -13,9 +13,13 @@ def signal(preference):
 
 
 def rank(movies, preferences, limit=10):
+    return rank_model(Recommender(movies), preferences, limit)
+
+
+def rank_model(model, preferences, limit=10):
     if not 1 <= limit <= 50:
         raise ValueError("Limit must be between 1 and 50")
-    model = Recommender(movies)
+    movies = model.movies.values()
     signals = [(mid, signal(pref)) for mid, pref in preferences.items() if mid in model.movies]
     signals = [(mid, weight) for mid, weight in signals if weight]
     total = sum(abs(weight) for _, weight in signals)

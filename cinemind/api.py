@@ -10,10 +10,12 @@ from pydantic import BaseModel, Field, StrictBool, StrictInt
 
 from .catalog import Catalog
 from .config import Settings
-from .recommendation import METHOD, Recommender
+from .recommendation import METHOD
+from .cache import CatalogModelCache
+from .security import SecurityMiddleware
 from .semantic import MODEL_ID, SEMANTIC_METHOD, SemanticSearch, SemanticUnavailable
 from .profiles import Profiles, SESSION_SECONDS
-from .personalization import rank as personal_rank
+from .personalization import rank_model as personal_rank
 
 
 COOKIE = "cinemind_session"
@@ -29,17 +31,21 @@ class Preference(BaseModel):
     watchlisted: StrictBool
 
 
-def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None = None) -> FastAPI:
-    db = catalog or Catalog(Settings.from_env().database_url)
+def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None = None,
+               settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings.from_env()
+    db = catalog or Catalog(settings.database_url)
     semantic_search = semantic or SemanticSearch()
     profiles = Profiles(db)
+    models = CatalogModelCache(db)
 
     @asynccontextmanager
     async def lifespan(app):
         db.init()
         yield
 
-    app = FastAPI(title="Cinemind Catalog API", version="0.6.0", lifespan=lifespan)
+    app = FastAPI(title="Cinemind Catalog API", version="0.7.0", lifespan=lifespan)
+    app.add_middleware(SecurityMiddleware)
     root = Path(__file__).resolve().parents[1]
     static = root / "web"
     frontend = root / "frontend" / "dist"
@@ -47,18 +53,6 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
     app.mount("/static", StaticFiles(directory=static), name="static")
     if built_frontend:
         app.mount("/assets", StaticFiles(directory=frontend / "assets"), name="frontend-assets")
-
-    @app.middleware("http")
-    async def private_routes(request: Request, call_next):
-        private = request.url.path.startswith(("/api/auth/", "/api/me"))
-        if private and request.method not in {"GET", "HEAD", "OPTIONS"}:
-            # Cross-origin forms cannot send this header, and no CORS is enabled.
-            if request.headers.get("X-Cinemind-Action") != "1":
-                return Response(status_code=403, headers={"Cache-Control": "no-store"})
-        response = await call_next(request)
-        if private:
-            response.headers["Cache-Control"] = "no-store"
-        return response
 
     def require_profile(request):
         profile = profiles.session(request.cookies.get(COOKIE))
@@ -70,7 +64,7 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
         profiles.logout(request.cookies.get(COOKIE))
         token = profiles.create_session(profile["id"])
         response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True,
-                            secure=request.url.scheme == "https", samesite="strict", path="/")
+                            secure=settings.secure_cookies or request.url.scheme == "https", samesite="strict", path="/")
         return {"username": profile["username"]}
 
     @app.post("/api/auth/register", status_code=201)
@@ -91,7 +85,8 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
     @app.post("/api/auth/logout")
     def logout(request: Request, response: Response):
         profiles.logout(request.cookies.get(COOKIE))
-        response.delete_cookie(COOKIE, path="/")
+        response.delete_cookie(COOKIE, path="/", httponly=True,
+                               secure=settings.secure_cookies or request.url.scheme == "https", samesite="strict")
         return {"status": "signed out"}
 
     @app.get("/api/me")
@@ -102,9 +97,10 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
     @app.get("/api/me/preferences")
     def preferences(request: Request):
         profile = require_profile(request)
-        return {"items": [{"movie": movie.as_dict(), **pref}
-                          for mid, pref in profiles.preferences(profile["id"]).items()
-                          if (movie := db.get(mid)) is not None]}
+        prefs = profiles.preferences(profile["id"])
+        movies = db.get_many(prefs)
+        return {"items": [{"movie": movies[mid].as_dict(), **pref}
+                          for mid, pref in prefs.items() if mid in movies]}
 
     @app.put("/api/me/preferences/{movie_id}")
     def save_preference(movie_id: int, body: Preference, request: Request):
@@ -119,7 +115,8 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
     def personalized(request: Request, limit: int = Query(10, ge=1, le=50),
                      source: Literal["auto", "tmdb", "demo"] = "auto"):
         profile = require_profile(request)
-        return personal_rank(db.semantic_movies(source), profiles.preferences(profile["id"]), limit)
+        model = models.get(source=source)
+        return personal_rank(model, profiles.preferences(profile["id"]), limit)
 
     @app.get("/", include_in_schema=False)
     def home():
@@ -161,12 +158,11 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
 
     @app.get("/api/movies/{movie_id}/recommendations")
     def recommendations(movie_id: int, limit: int = Query(10, ge=1, le=50)):
-        movies = db.recommendation_movies(movie_id)
-        if not movies:
+        model = models.get(movie_id=movie_id)
+        if model is None or movie_id not in model.movies:
             raise HTTPException(404, "Movie not found")
-        model = Recommender(movies)
         return {"movie_id": movie_id, "method": METHOD,
-                "catalog_size": len(movies), "items": model.rank(movie_id, limit)}
+                "catalog_size": len(model.movies), "items": model.rank(movie_id, limit)}
 
     @app.get("/api/semantic-search")
     def search_by_meaning(q: str = Query(..., min_length=1, max_length=500),
@@ -174,7 +170,7 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
                           source: Literal["auto", "tmdb", "demo"] = "auto"):
         if not q.strip():
             raise HTTPException(422, "Search description cannot be blank")
-        movies = db.semantic_movies(source)
+        movies = list(models.get(source=source).movies.values())
         try:
             matches = semantic_search.search(movies, q, limit)
         except SemanticUnavailable as exc:

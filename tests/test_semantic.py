@@ -50,6 +50,16 @@ class SemanticTests(unittest.TestCase):
             raise AssertionError("Should not load model")
         self.assertEqual(SemanticSearch(unavailable, ExactIndex).search([], "query"), [])
 
+    def test_switching_catalogs_preserves_separate_indexes(self):
+        encoder = FakeEncoder()
+        search = SemanticSearch(lambda: encoder, ExactIndex)
+        real = [replace(DEMO_MOVIES[0], id=101, source="tmdb")]
+        search.search(DEMO_MOVIES, "time travel")
+        search.search(real, "time travel")
+        search.search(DEMO_MOVIES, "other")
+        self.assertEqual([len(call) for call in encoder.calls], [6, 1, 1, 1, 1])
+        self.assertEqual(set(search.indexes), {"demo", "tmdb"})
+
     def test_invalid_query_and_vectors(self):
         with self.assertRaises(ValueError):
             SemanticSearch(FakeEncoder, ExactIndex).search(DEMO_MOVIES, " ")

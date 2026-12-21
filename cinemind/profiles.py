@@ -22,6 +22,7 @@ SCHEMA = (
         watchlisted INTEGER NOT NULL CHECK (watchlisted IN (0, 1)),
         PRIMARY KEY (profile_id, movie_id)
     )""",
+    "CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at)",
 )
 
 
@@ -83,7 +84,7 @@ class Profiles:
         return {"id": row[0], "username": row[1]} if row else None
 
     def logout(self, token):
-        if token:
+        if token and len(token) <= 128:
             with self.db.connection() as conn:
                 self.db.execute(conn, "DELETE FROM sessions WHERE token_hash=?", (token_hash(token),))
 

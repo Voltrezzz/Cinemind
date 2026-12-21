@@ -119,6 +119,25 @@ class Catalog:
             return [row[0] for row in self.execute(
                 conn, "SELECT DISTINCT genre FROM movie_genres ORDER BY genre").fetchall()]
 
+    def recommendation_movies(self, movie_id: int) -> list[Movie]:
+        """Load a single-source catalog in one query, including all genres."""
+        with self.connection() as conn:
+            rows = self.execute(conn, """
+                SELECT m.id, m.title, m.overview, m.release_year, m.rating,
+                       m.vote_count, m.poster_path, m.source, g.genre
+                FROM movies m LEFT JOIN movie_genres g ON m.id = g.movie_id
+                WHERE m.source = (SELECT source FROM movies WHERE id = ?)
+                ORDER BY m.id, g.genre
+            """, (movie_id,)).fetchall()
+        records = {}
+        genres = {}
+        for row in rows:
+            records.setdefault(row[0], row[:8])
+            genres.setdefault(row[0], [])
+            if row[8] is not None:
+                genres[row[0]].append(row[8])
+        return [self._movie(row, genres[mid]) for mid, row in records.items()]
+
     def search(self, q="", genre="", year=None, min_rating=0.0, sort="popular",
                page=1, page_size=24) -> dict:
         if sort not in SORTS:

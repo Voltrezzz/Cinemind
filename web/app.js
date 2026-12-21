@@ -69,6 +69,38 @@ async function showMovie(id) {
       element("p", movie.genres.join(" · ")), element("p", movie.overview || "No overview available."));
   } catch (err) {
     if (err.name !== "AbortError") content.replaceChildren(element("p", "Could not load movie details."));
+    return;
+  }
+  if (request.signal.aborted) return;
+  const section = element("section", null, "recommendations");
+  const heading = element("h3", "Similar movies");
+  const list = element("div", "Finding similar movies...", "similar-list");
+  list.setAttribute("role", "status");
+  section.append(heading, list);
+  content.append(section);
+  try {
+    const data = await json("/api/movies/" + encodeURIComponent(id) + "/recommendations?limit=5", request.signal);
+    if (request.signal.aborted) return;
+    list.replaceChildren();
+    if (!data.items.length) {
+      list.textContent = "No related movies in this catalog yet.";
+      return;
+    }
+    for (const item of data.items) {
+      const row = element("button", null, "similar-row");
+      row.type = "button";
+      const reasons = [
+        item.shared_genres.length ? "Genres: " + item.shared_genres.join(", ") : "",
+        item.shared_terms.length ? "Plot terms: " + item.shared_terms.join(", ") : "",
+      ].filter(Boolean);
+      row.append(element("strong", item.movie.title),
+        element("span", "Similarity " + item.similarity.toFixed(3), "similar-score"),
+        element("small", reasons.join(" | ")));
+      row.addEventListener("click", () => showMovie(item.movie.id));
+      list.append(row);
+    }
+  } catch (err) {
+    if (err.name !== "AbortError") list.textContent = "Similar movies could not be loaded.";
   }
 }
 

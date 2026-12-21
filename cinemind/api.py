@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .catalog import Catalog
 from .config import Settings
+from .recommendation import METHOD, Recommender
 
 
 def create_app(catalog: Catalog | None = None) -> FastAPI:
@@ -19,7 +20,7 @@ def create_app(catalog: Catalog | None = None) -> FastAPI:
         db.init()
         yield
 
-    app = FastAPI(title="Cinemind Catalog API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Cinemind Catalog API", version="0.2.0", lifespan=lifespan)
     static = Path(__file__).resolve().parents[1] / "web"
     app.mount("/static", StaticFiles(directory=static), name="static")
 
@@ -54,6 +55,15 @@ def create_app(catalog: Catalog | None = None) -> FastAPI:
         if result is None:
             raise HTTPException(404, "Movie not found")
         return result.as_dict()
+
+    @app.get("/api/movies/{movie_id}/recommendations")
+    def recommendations(movie_id: int, limit: int = Query(10, ge=1, le=50)):
+        movies = db.recommendation_movies(movie_id)
+        if not movies:
+            raise HTTPException(404, "Movie not found")
+        model = Recommender(movies)
+        return {"movie_id": movie_id, "method": METHOD,
+                "catalog_size": len(movies), "items": model.rank(movie_id, limit)}
 
     return app
 

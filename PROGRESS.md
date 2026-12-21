@@ -22,8 +22,22 @@
 - TMDB credentials are read from the environment; no secrets belong in Git.
 - Local catalog data is the basis for later recommendations; API search does not call TMDB directly.
 - Phase 1 uses a deliberately small plain HTML/JS interface. React and TypeScript remain Phase 6.
-- No AI/ML capability is claimed until the recommendation algorithm is implemented and evaluated.
+- Phase 1 did not claim AI/ML capability; Phase 2 now implements and smoke-tests the content-based algorithm.
+
+## Phase 2: Content-based recommendations
+
+- [x] Implement sparse TF-IDF feature extraction and cosine similarity from first principles.
+- [x] Weight categorical genre features 2x relative to plot-word features.
+- [x] Retrieve same-source catalog rows in a single database query.
+- [x] Add deterministic top-k ranking, exclusion of seed movie, and shared-feature explanations.
+- [x] Add recommendations endpoint and integrate the movie-detail dialog.
+- [x] Compare Precision@2, Recall@2 and MRR@2 against popularity on three fictional queries.
+- [x] Pass 18 core tests (10 Phase 1 tests plus 8 Phase 2 tests), compile Python, check JavaScript syntax.
+- [ ] Exercise FastAPI and browser rendering with dependencies installed.
+- [ ] Import real TMDB movies and evaluate with an independent, larger labeled dataset.
+
+The standard-library implementation makes the math transparent and avoids uninstalled ML dependencies. It refits the model on demand and scans the catalog; it is not optimized for a large production corpus. Demo accuracy is not a real-world quality estimate.
 
 ### Next phase
 
-After importing a real catalog and verifying the stack, build a TF-IDF feature pipeline and compare cosine-similarity recommendations against an explicit baseline. Document evaluation metrics and examples.
+After importing a real catalog and verifying the stack, Phase 3 will add semantic embeddings and vector retrieval for intent-based natural-language discovery, and compare lexical versus semantic retrieval.

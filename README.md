@@ -2,7 +2,7 @@
 
 **A movie discovery and recommendation engine.**
 
-Cinemind is a portfolio project that will develop from a searchable movie catalog into a personalized, explainable recommendation system. This repository currently contains **Phase 1 — Catalog Foundation**. It does not yet implement machine learning, embeddings, or RAG.
+Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. This repository contains **Phase 1 — Catalog Foundation** and **Phase 2 — Content-Based Recommendations**. Semantic embeddings, personalization, and RAG are planned for later milestones.
 
 ## Phase 1
 
@@ -11,6 +11,16 @@ Cinemind is a portfolio project that will develop from a searchable movie catalo
 - Browse, search titles and descriptions, filter by genre/year/rating, sort and paginate.
 - REST API with interactive OpenAPI docs, plus a lightweight catalog interface.
 - Offline fictional demo data and automated tests.
+
+## Phase 2
+
+- Rank similar movies using sparse TF-IDF features from plot descriptions and genres.
+- Use cosine similarity with explicit genre weighting; exclude the selected movie and candidates with zero feature overlap.
+- Show shared genres and influential shared plot terms alongside each recommendation.
+- Compare ranking quality with a popularity-only baseline on a reproducible fictional benchmark.
+- Keep demo and TMDB movies separate during model fitting.
+
+Select a movie in the catalog interface to see its recommendations. Learn the algorithm and its limitations in [the Phase 2 technical guide](docs/phase-2.md).
 
 ## Run locally
 
@@ -73,6 +83,7 @@ The PostgreSQL database is persisted in a Docker volume and its port is bound on
 | GET | /api/genres | List available genres |
 | GET | /api/movies | Search, filter and paginate |
 | GET | /api/movies/{id} | Display one movie |
+| GET | /api/movies/{id}/recommendations?limit=10 | Similar movies with cosine scores and feature evidence |
 
 `/api/movies?q=signal&genre=Thriller&min_rating=8&sort=rating&page=1&page_size=12`
 
@@ -93,6 +104,8 @@ Browser   <--  FastAPI REST endpoints  <------------+
 | cinemind/api.py | HTTP validation, REST routes, static UI |
 | cinemind/models.py | Movie model and response shape |
 | cinemind/demo.py | Clearly labeled fictional fixtures |
+| cinemind/recommendation.py | Tokenization, sparse TF-IDF, exact cosine ranking |
+| cinemind/evaluation.py | Precision, recall, MRR and baseline benchmark |
 | web/ | Phase 1 browse/search interface |
 | tests/ | Database, mocked provider and API tests |
 
@@ -104,10 +117,16 @@ uv run --extra test python -m unittest discover -s tests -v
 
 The core tests need only Python's standard library. API tests use FastAPI and httpx and are skipped when those are unavailable. See [PROGRESS.md](PROGRESS.md) for validation status and what remains.
 
+Run the reproducible Phase 2 smoke benchmark:
+
+```powershell
+uv run python -m cinemind.evaluation
+```
+
 ## Roadmap
 
 1. Catalog foundation (this milestone)
-2. Content-based TF-IDF and cosine similarity recommendation engine with evaluation
+2. Content-based TF-IDF and cosine similarity recommendation engine with evaluation (implemented; real-data evaluation pending)
 3. Semantic search with embeddings and vector retrieval
 4. Personalization, accounts and hybrid ranking
 5. Retrieval-grounded recommendation explanations

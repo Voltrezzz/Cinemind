@@ -1,4 +1,4 @@
-# Cinemind — Development Progress
+# Cinemind - Development Progress
 
 ## Phase 1: Catalog foundation
 
@@ -82,7 +82,7 @@ The preview is static and uses fictional data. It creates no real accounts; brow
 - [x] Render the static preview in Brave and manually verify details, percentage labels, expanded evidence, rating, personalized results, library and clear-rating interaction.
 - [x] Import real TMDB movies with a configured API read token (confirmed during Phase 6); independent relevance evaluation remains pending.
 - [ ] Run full HTTP integration tests and real semantic inference once dependencies can be installed.
-- [x] Commit the regenerated static preview to GitHub main (Phase 5–6 synchronization commit `5676a6e`; Pages deployment itself not rechecked).
+- [x] Commit the regenerated static preview to GitHub main (Phase 5-6 synchronization commit `5676a6e`; Pages deployment itself not rechecked).
 
 Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an LLM or claim generative RAG. The phase retains the intentionally fictional static dataset because no live TMDB credentials are configured. The new UI palette is a scoped polish pass; the React/TypeScript rebuild remains Phase 6.
 
@@ -95,11 +95,12 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Add source counts and source-aware catalog queries; default to real imported films when available, with a labeled demo fallback.
 - [x] Serve the built React frontend from FastAPI when available; maintain the working Phase 5 fallback otherwise.
 - [x] Pass 41 core Python tests and all 10 reusable JavaScript tests. Parse the non-JSX TypeScript files with Node's TypeScript parser.
-- [ ] Install React/Vite/TypeScript dependencies, run the full typecheck/build, and render/validate the React frontend. The npm registry request was denied and offline cache was empty.
+- [x] Install React/Vite/TypeScript dependencies, run full typecheck and both production/demo builds in GitHub Actions (validation run 50868776784).
+- [ ] Render/validate the React frontend in a browser; local npm access was denied.
 - [x] User completed live TMDB import in their downloaded project: 200 upserts, 194 unique TMDB movies verified via a read-only database query, all with poster paths. Backdrop re-import on the new schema is pending.
 - [ ] Verify the full app HTTP endpoints, semantic inference, and PostgreSQL; publish a built preview separately only after validation.
 
-**Checkpoint:** the new frontend source exists, but no React build is available. The legacy frontend and regenerated static demo remain usable. A live import succeeded in the user's separate downloaded copy. The token and database remain private, and neither is part of the repository.
+**Checkpoint:** the new frontend builds in CI; no compiled artifact was installed locally or deployed. The legacy frontend and regenerated static demo remain usable. A live import succeeded in the user's separate downloaded copy. The token and database remain private, and neither is part of the repository.
 
 ## Phase 7: Backend optimization, security and reliability
 
@@ -109,10 +110,11 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Run read-only real-catalog performance and top-five parity diagnostic: 194 movies, 20 queries, 8.118 ms cold median vs 0.822 ms warm median, identical rankings. No relevance accuracy claim.
 - [x] Add tests for cache behavior, metadata migration and security safeguards; add full HTTP integration cases.
 - [x] Pass 48 runnable Python tests and 10 JavaScript adapter tests; 4 HTTP tests were authored but skipped in the standard-library environment.
-- [ ] Run full HTTP integration tests: Python packages are available in the user's downloaded copy, but the restricted test process hung while creating Windows asyncio loopback sockets.
-- [ ] Verify the built React UI, real embedding inference, PostgreSQL and independently labeled recommendation relevance.
+- [x] Add CI validation and verify all 52 Python tests (including four HTTP integration tests), 10 JavaScript tests, TypeScript typecheck, and normal/demo Vite builds in [run 50868776784](https://github.com/Voltrezzz/Cinemind/actions/runs/50868776784). The restricted local Windows process could not create asyncio loopback sockets, so this full suite ran on GitHub's Ubuntu runner.
+- [ ] Visually verify the built React UI, real embedding inference, PostgreSQL and independently labeled recommendation relevance.
 - [ ] Production deployment, distributed controls, monitoring, account recovery and security review.
 
 ### Next action
 
 Phase 8: deployment, CI/CD and architecture documentation, after completing build and deployment validation. Avoid publishing the authenticated API until the production security controls and integration checks are complete.
+

@@ -2,7 +2,7 @@
 
 **A movie discovery and recommendation engine.**
 
-Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. **Phases 1-5 are implemented; Phase 6 source is implemented and live TMDB ingestion verified in a local copy. Phase 7 adds catalog caching, request hardening and a repeatable performance benchmark.** Full frontend build and deployment validation remain separate milestones.
+Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. **Phases 1-7 are implemented:** live TMDB ingestion is verified in a local copy, the React frontend builds successfully in CI, and Phase 7 adds catalog caching, request hardening and a repeatable performance benchmark. Rendered frontend and production deployment validation remain pending.
 
 ## Phase 1
 
@@ -87,7 +87,7 @@ Open **http://127.0.0.1:8000/**. FastAPI serves the React build when present, ot
 
 For frontend development, keep the Python API running and use `npm --prefix frontend run dev` for the Vite server. For a browser-only Phase 6 demo (fictional fixtures, no Python server), run `npm --prefix frontend run dev:demo`. `npm --prefix frontend run build:demo` builds a separate `frontend/dist-demo` output, not a production backend. That output is not automatically deployed to Pages.
 
-The new source has been implemented but the current restricted execution environment denied npm registry requests and had no cached dependencies, so its React build/typecheck and in-browser validation are still pending. The existing Phase 5 Pages preview stays independently runnable. See [the Phase 6 guide](docs/phase-6.md).
+The React typecheck and both normal and demo builds passed in [GitHub Actions](https://github.com/Voltrezzz/Cinemind/actions/runs/50868776784). The restricted local environment could not install dependencies, so the rendered React UI has not yet been checked in a browser. The existing Phase 5 Pages preview stays independently runnable. See [the Phase 6 guide](docs/phase-6.md).
 
 ### Hosted preview (GitHub Pages)
 
@@ -242,10 +242,11 @@ uv run python -m cinemind.evaluation
 3. Semantic search with embeddings and vector retrieval (implemented; real-data evaluation pending)
 4. Personalization, accounts and hybrid ranking (implemented; HTTP and real-data evaluation pending)
 5. Retrieval-grounded recommendation explanations (implemented; real-data evaluation pending)
-6. Full React + TypeScript cinematic frontend and expanded TMDB integration (source implemented; live import verified locally, build validation pending)
+6. Full React + TypeScript cinematic frontend and expanded TMDB integration (live import verified locally, build passed in CI; visual check pending)
 7. Backend optimization, security and reliability (implemented local safeguards and benchmark; production security review pending)
 8. Deployment, CI/CD and architecture documentation
 
 ## TMDB attribution
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Movie metadata and artwork belong to their respective rights holders. See [TMDB developer documentation](https://developer.themoviedb.org/docs/getting-started); review current API terms and branding requirements before public deployment.
+

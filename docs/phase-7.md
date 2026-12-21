@@ -1,4 +1,4 @@
-# Phase 7 — Performance, security and reliability
+# Phase 7 - Performance, security and reliability
 
 ## Architecture and caching
 
@@ -19,8 +19,9 @@ These are single-process development safeguards. They are not sufficient for exp
 
 On the user's separate local SQLite database, a read-only query found 194 unique TMDB movies after 200 upsert operations. A 20-query diagnostic (top five) measured 8.118 ms median for refitting and ranking, versus 0.822 ms median for reusing a fitted model. Results matched exactly for all sampled queries. This indicates about 9.9x improvement for this particular CPU-side model operation; times vary by machine and workload. It does not measure database/HTTP round trips, semantic inference, or the correctness of recommendations against human relevance labels.
 
-Reproduce with `uv run python -m cinemind.benchmark --source tmdb` or read a separate database without modifying it: `uv run python -m cinemind.benchmark --source tmdb --sqlite-readonly PATH`. The benchmark prints only counts, timings and parity—not movie metadata, credentials or account data.
+Reproduce with `uv run python -m cinemind.benchmark --source tmdb` or read a separate database without modifying it: `uv run python -m cinemind.benchmark --source tmdb --sqlite-readonly PATH`. The benchmark prints only counts, timings and parity-not movie metadata, credentials or account data.
 
 ## Validation
 
-Core tests cover cache reuse and import invalidation, catalog source isolation, batched movie retrieval, semantic cache separation, security limits, streamed body rejection, headers and ranking parity. Full HTTP integration tests exist but were blocked locally by Windows asyncio loopback-socket creation in the restricted execution environment; run them from an unrestricted terminal with `uv sync --extra test` and `uv run python -m unittest discover -s tests -v`. Independent real-world relevance labels, real semantic inference, PostgreSQL and the React build still require verification.
+Core tests cover cache reuse and import invalidation, catalog source isolation, batched movie retrieval, semantic cache separation, security limits, streamed body rejection, headers and ranking parity. HTTP integration was blocked locally by Windows asyncio loopback-socket creation, but the [GitHub Actions validation run](https://github.com/Voltrezzz/Cinemind/actions/runs/50868776784) passed all 52 Python tests including HTTP, all 10 JavaScript tests, the React typecheck, and normal/demo builds. The workflow uses no TMDB credentials and does not deploy anything. Independent real-world relevance labels, real semantic inference, PostgreSQL and rendered React browser validation still require verification.
+

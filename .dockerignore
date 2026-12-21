@@ -1,0 +1,24 @@
+# Only include source required by the multi-stage build. Private .env, data,
+# Git metadata, caches and other local files never enter the build context.
+*
+!Dockerfile
+!pyproject.toml
+!cinemind/
+!cinemind/*.py
+!frontend/
+!frontend/index.html
+!frontend/package.json
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/
+!frontend/src/**
+!web/
+!web/**
+!docs/
+!docs/static/
+!docs/static/catalog.json
+**/.env*
+**/__pycache__/
+**/node_modules/
+**/dist/
+**/dist-demo/

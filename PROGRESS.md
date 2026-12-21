@@ -1,4 +1,4 @@
-# Cinemind - Development Progress
+# Cinemind — Development Progress
 
 ## Phase 1: Catalog foundation
 
@@ -82,7 +82,7 @@ The preview is static and uses fictional data. It creates no real accounts; brow
 - [x] Render the static preview in Brave and manually verify details, percentage labels, expanded evidence, rating, personalized results, library and clear-rating interaction.
 - [x] Import real TMDB movies with a configured API read token (confirmed during Phase 6); independent relevance evaluation remains pending.
 - [ ] Run full HTTP integration tests and real semantic inference once dependencies can be installed.
-- [x] Commit the regenerated static preview to GitHub main (Phase 5-6 synchronization commit `5676a6e`; Pages deployment itself not rechecked).
+- [x] Commit the regenerated static preview to GitHub main (Phase 5–6 synchronization commit `5676a6e`; Pages deployment itself not rechecked).
 
 Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an LLM or claim generative RAG. The phase retains the intentionally fictional static dataset because no live TMDB credentials are configured. The new UI palette is a scoped polish pass; the React/TypeScript rebuild remains Phase 6.
 
@@ -116,5 +116,11 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 
 ### Next action
 
-Phase 8: deployment, CI/CD and architecture documentation, after completing build and deployment validation. Avoid publishing the authenticated API until the production security controls and integration checks are complete.
+## Phase 8: deployment, CI/CD and architecture
 
+- [x] Change the public Pages publishing source from `main/docs` to GitHub Actions.
+- [x] Author fixture-only test-gated React demo deployment, container build with explicit build-context allowlist, persistent volume and non-root runtime.
+- [x] Add Chromium browser integration checks for the demo subpath and isolated full app, with desktop and mobile screenshots.
+- [x] Document both deployment modes, architecture, local container usage, rollback and remaining production prerequisites.
+- [ ] Verify CI container and browser checks and the resulting public Pages deployment.
+- [ ] Production hosting of the real TMDB-backed app, PostgreSQL validation, actual semantic inference, independent relevance evaluation and security review remain separate work.

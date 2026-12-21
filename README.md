@@ -2,7 +2,9 @@
 
 **A movie discovery and recommendation engine.**
 
-Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. **Phases 1-7 are implemented:** live TMDB ingestion is verified in a local copy, the React frontend builds successfully in CI, and Phase 7 adds catalog caching, request hardening and a repeatable performance benchmark. Rendered frontend and production deployment validation remain pending.
+Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. **Phases 1–8:** live TMDB ingestion is verified in a local copy; React/TypeScript, catalog caching, request hardening, and a test-gated Pages deployment pipeline are implemented. The full app also has a local Docker build. Public production account hosting is not configured.
+
+[Open the public Cinemind demo](https://voltrezzz.github.io/Cinemind/) · [CI/CD runs](https://github.com/Voltrezzz/Cinemind/actions) · [Architecture and deployment guide](docs/phase-8.md)
 
 ## Phase 1
 
@@ -85,22 +87,34 @@ uv run uvicorn cinemind.api:app --reload
 
 Open **http://127.0.0.1:8000/**. FastAPI serves the React build when present, otherwise the working Phase 5 interface. Real TMDB records take priority over demo records; the React UI offers a distinct catalog selector. The importer does not need to be rerun on every search. Use `--query "Interstellar" --pages 1` to import particular titles.
 
-For frontend development, keep the Python API running and use `npm --prefix frontend run dev` for the Vite server. For a browser-only Phase 6 demo (fictional fixtures, no Python server), run `npm --prefix frontend run dev:demo`. `npm --prefix frontend run build:demo` builds a separate `frontend/dist-demo` output, not a production backend. That output is not automatically deployed to Pages.
+For frontend development, keep the Python API running and use `npm --prefix frontend run dev` for the Vite server. For a browser-only demo (fictional fixtures, no Python server), run `npm --prefix frontend run dev:demo`. `npm --prefix frontend run build:demo` builds a separate `frontend/dist-demo` output, not a production backend. Phase 8 deploys this demo-only output through GitHub Actions after validation on `main`.
 
-The React typecheck and both normal and demo builds passed in [GitHub Actions](https://github.com/Voltrezzz/Cinemind/actions/runs/50868776784). The restricted local environment could not install dependencies, so the rendered React UI has not yet been checked in a browser. The existing Phase 5 Pages preview stays independently runnable. See [the Phase 6 guide](docs/phase-6.md).
+The React typecheck and both normal and demo builds passed in [GitHub Actions](https://github.com/Voltrezzz/Cinemind/actions/runs/50868776784). Phase 8 adds browser and container integration checks to the validation pipeline. The Phase 5 static export stays independently runnable. See [the Phase 6 guide](docs/phase-6.md).
 
 ### Hosted preview (GitHub Pages)
 
 The [Cinemind preview](https://voltrezzz.github.io/Cinemind/) uses six fictional demo records and recommendations precomputed by the same Python TF-IDF engine. It also has browser-based semantic search, which downloads a public model and performs inference locally. Search queries are not sent to a text-generation API. Ratings and watchlists stay in browser local storage; no account is created. The preview does not fetch live TMDB data or run Python on GitHub Pages.
 
-Regenerate the static site from the project root:
+The Pages source is **GitHub Actions**. Changes pushed to `main` run tests, builds, container smoke checks and browser checks before publishing the React demo. The legacy `/docs` static export can also be regenerated from the project root:
 
 ```powershell
 uv run python -m cinemind.export_preview
 node --test tests/test_preview.mjs tests/test_semantic.mjs tests/test_personalization.mjs
 ```
 
-Publish the `main` branch's `/docs` folder in GitHub Pages settings. To view the same output locally, run `uv run python -m http.server 8001 --directory docs --bind 127.0.0.1` and open http://127.0.0.1:8001/.
+To view the legacy export locally, run `uv run python -m http.server 8001 --directory docs --bind 127.0.0.1` and open http://127.0.0.1:8001/.
+
+### Phase 8: local container (optional)
+
+With Docker Desktop running, use the private `.env` described above and a persistent named volume:
+
+```powershell
+docker build -t cinemind:local .
+docker run -d --name cinemind -p 127.0.0.1:8000:8000 --env-file .env -v cinemind_data:/app/data cinemind:local
+docker exec cinemind python -m cinemind import-tmdb --pages 10
+```
+
+Open http://127.0.0.1:8000/. This creates a separate database and does not alter an existing native database. The default image omits Python semantic extras. No additional hosting account or paid service is necessary for local use. Read the [deployment guide](docs/phase-8.md) before upgrading or exposing a service publicly.
 
 ### Full application
 
@@ -249,4 +263,3 @@ uv run python -m cinemind.evaluation
 ## TMDB attribution
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Movie metadata and artwork belong to their respective rights holders. See [TMDB developer documentation](https://developer.themoviedb.org/docs/getting-started); review current API terms and branding requirements before public deployment.
-

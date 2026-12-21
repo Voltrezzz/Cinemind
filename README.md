@@ -1,0 +1,120 @@
+# Cinemind
+
+**A movie discovery and recommendation engine.**
+
+Cinemind is a portfolio project that will develop from a searchable movie catalog into a personalized, explainable recommendation system. This repository currently contains **Phase 1 — Catalog Foundation**. It does not yet implement machine learning, embeddings, or RAG.
+
+## Phase 1
+
+- Import real movie metadata from TMDB (discover or title search).
+- Store movies and normalized genres in SQLite or PostgreSQL.
+- Browse, search titles and descriptions, filter by genre/year/rating, sort and paginate.
+- REST API with interactive OpenAPI docs, plus a lightweight catalog interface.
+- Offline fictional demo data and automated tests.
+
+## Run locally
+
+Requires Python 3.11+ and optionally [uv](https://docs.astral.sh/uv/). The following commands use uv on Windows PowerShell:
+
+```powershell
+uv sync --extra test
+uv run python -m cinemind seed-demo
+uv run uvicorn cinemind.api:app --reload
+```
+
+Open **http://127.0.0.1:8000/** to browse the fictional demo catalog or **http://127.0.0.1:8000/docs** to explore the API.
+
+Alternatively, with an installed Python:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install ".[test]"
+.\.venv\Scripts\python.exe -m cinemind seed-demo
+.\.venv\Scripts\python.exe -m uvicorn cinemind.api:app --reload
+```
+
+## Import actual movies
+
+1. Create a TMDB account and request an **API Read Access Token** in [TMDB API settings](https://www.themoviedb.org/settings/api).
+2. Set the token in your terminal. Never commit the token.
+3. Use a separate database for actual movie data so demo fixtures are not mixed in.
+
+```powershell
+$env:TMDB_ACCESS_TOKEN = "YOUR_TMDB_READ_ACCESS_TOKEN"
+$env:DATABASE_URL = "sqlite:///data/movies.db"
+uv run python -m cinemind import-tmdb --pages 5
+uv run python -m cinemind import-tmdb --query "Interstellar" --pages 1
+uv run uvicorn cinemind.api:app --reload
+```
+
+Each import updates existing records by TMDB ID rather than creating duplicates. Imports intentionally cap pages per run at 50; already persisted pages remain available if a later request fails. Search covers imported movies, not the entire TMDB catalog. The token stays on the server; real poster images come from TMDB's image service.
+
+## PostgreSQL (optional)
+
+SQLite is the zero-setup development default. To use the PostgreSQL adapter, install Docker and the optional Python dependency, then choose a local password. Use a URL-safe password for the connection string (or URL-encode its special characters).
+
+```powershell
+$env:POSTGRES_PASSWORD = "choose-a-local-password"
+docker compose up -d db
+uv sync --extra postgres --extra test
+$env:DATABASE_URL = "postgresql://cinemind:${env:POSTGRES_PASSWORD}@localhost:5432/cinemind"
+uv run python -m cinemind init
+uv run python -m cinemind seed-demo
+uv run uvicorn cinemind.api:app --reload
+```
+
+The PostgreSQL database is persisted in a Docker volume and its port is bound only to localhost.
+
+## API
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | /api/health | Check database connectivity |
+| GET | /api/genres | List available genres |
+| GET | /api/movies | Search, filter and paginate |
+| GET | /api/movies/{id} | Display one movie |
+
+`/api/movies?q=signal&genre=Thriller&min_rating=8&sort=rating&page=1&page_size=12`
+
+Supported sorting: `popular` (vote count), `rating`, `newest`, `title`. Ratings are out of 10. Movie IDs below zero represent fictional demo records only.
+
+## Architecture
+
+```text
+TMDB API  -->  Import CLI  -->  Normalization  -->  Catalog DB
+                                                    |
+Browser   <--  FastAPI REST endpoints  <------------+
+```
+
+| Module | Responsibility |
+|---|---|
+| cinemind/tmdb.py | Authenticated requests, pagination and metadata normalization |
+| cinemind/catalog.py | Relational schema, transactional upsert, parameterized SQL queries |
+| cinemind/api.py | HTTP validation, REST routes, static UI |
+| cinemind/models.py | Movie model and response shape |
+| cinemind/demo.py | Clearly labeled fictional fixtures |
+| web/ | Phase 1 browse/search interface |
+| tests/ | Database, mocked provider and API tests |
+
+## Tests
+
+```powershell
+uv run --extra test python -m unittest discover -s tests -v
+```
+
+The core tests need only Python's standard library. API tests use FastAPI and httpx and are skipped when those are unavailable. See [PROGRESS.md](PROGRESS.md) for validation status and what remains.
+
+## Roadmap
+
+1. Catalog foundation (this milestone)
+2. Content-based TF-IDF and cosine similarity recommendation engine with evaluation
+3. Semantic search with embeddings and vector retrieval
+4. Personalization, accounts and hybrid ranking
+5. Retrieval-grounded recommendation explanations
+6. Full React + TypeScript cinematic frontend
+7. Backend optimization, security and reliability
+8. Deployment, CI/CD and architecture documentation
+
+## TMDB attribution
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Movie metadata and artwork belong to their respective rights holders. See [TMDB developer documentation](https://developer.themoviedb.org/docs/getting-started); review current API terms and branding requirements before public deployment.

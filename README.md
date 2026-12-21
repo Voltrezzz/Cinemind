@@ -24,6 +24,21 @@ Select a movie in the catalog interface to see its recommendations. Learn the al
 
 ## Run locally
 
+### Hosted preview (GitHub Pages)
+
+The [Cinemind preview](https://voltrezzz.github.io/Cinemind/) uses the six fictional demo records and recommendations precomputed by the same Python TF-IDF engine. The browser supports search, sorting, filters and movie details without a backend. It does not fetch live TMDB data or run Python on GitHub Pages.
+
+Regenerate the static site from the project root:
+
+```powershell
+uv run python -m cinemind.export_preview
+node --test tests/test_preview.mjs
+```
+
+Publish the `main` branch's `/docs` folder in GitHub Pages settings. To view the same output locally, run `uv run python -m http.server 8001 --directory docs --bind 127.0.0.1` and open http://127.0.0.1:8001/.
+
+### Full application
+
 Requires Python 3.11+ and optionally [uv](https://docs.astral.sh/uv/). The following commands use uv on Windows PowerShell:
 
 ```powershell

@@ -1,3 +1,5 @@
+import { previewRequest } from "./preview.mjs";
+
 const form = document.querySelector("#filters");
 const grid = document.querySelector("#movies");
 const status = document.querySelector("#status");
@@ -11,6 +13,7 @@ let currentPage = 1;
 let totalPages = 0;
 let catalogRequest;
 let detailRequest;
+let previewData;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -20,6 +23,19 @@ function element(tag, text, className) {
 }
 
 async function json(path, signal) {
+  if (document.body.dataset.catalog === "demo") {
+    if (!previewData) {
+      previewData = fetch(new URL("./catalog.json", import.meta.url))
+        .then(response => {
+          if (!response.ok) throw new Error("Demo data unavailable");
+          return response.json();
+        })
+        .catch(error => { previewData = undefined; throw error; });
+    }
+    const data = await previewData;
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    return previewRequest(data, path);
+  }
   const response = await fetch(path, {signal});
   if (!response.ok) throw new Error("Request failed (" + response.status + ")");
   return response.json();
@@ -121,7 +137,9 @@ async function loadMovies(page = 1) {
     count.textContent = data.total + (data.total === 1 ? " movie" : " movies");
     grid.replaceChildren(...data.items.map(card));
     status.textContent = data.items.length ? "" :
-      "No movies found. Change your filters or import movies into the catalog.";
+      (document.body.dataset.catalog === "demo"
+        ? "No demo movies match. Change your filters to explore the sample catalog."
+        : "No movies found. Change your filters or import movies into the catalog.");
     pagination.hidden = totalPages <= 1;
     document.querySelector("#page").textContent = currentPage + " / " + totalPages;
     prev.disabled = currentPage <= 1;
@@ -130,7 +148,7 @@ async function loadMovies(page = 1) {
     if (err.name !== "AbortError") {
       grid.replaceChildren();
       count.textContent = "";
-      status.textContent = "Catalog unavailable. Check the server and try Explore again.";
+      status.textContent = "Catalog unavailable. Try Explore again.";
     }
   } finally {
     if (!request.signal.aborted) grid.setAttribute("aria-busy", "false");

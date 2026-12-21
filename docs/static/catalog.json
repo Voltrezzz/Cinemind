@@ -1,0 +1,270 @@
+{
+  "source": "fictional_demo",
+  "method": "tfidf-cosine-v1",
+  "movies": [
+    {
+      "id": -1,
+      "title": "The Last Signal",
+      "overview": "A radio engineer hears a transmission from tomorrow.",
+      "release_year": 2024,
+      "rating": 8.3,
+      "vote_count": 890,
+      "poster_url": null,
+      "genres": [
+        "Science Fiction",
+        "Thriller"
+      ],
+      "source": "demo"
+    },
+    {
+      "id": -2,
+      "title": "Paper Moons",
+      "overview": "Two strangers rebuild an abandoned cinema by the sea.",
+      "release_year": 2021,
+      "rating": 7.6,
+      "vote_count": 430,
+      "poster_url": null,
+      "genres": [
+        "Drama",
+        "Romance"
+      ],
+      "source": "demo"
+    },
+    {
+      "id": -3,
+      "title": "Midnight Archive",
+      "overview": "An archivist discovers a forgotten city beneath the library.",
+      "release_year": 2025,
+      "rating": 8.1,
+      "vote_count": 710,
+      "poster_url": null,
+      "genres": [
+        "Mystery",
+        "Thriller"
+      ],
+      "source": "demo"
+    },
+    {
+      "id": -4,
+      "title": "Beyond the Dunes",
+      "overview": "A cartographer crosses a desert with a map that changes at night.",
+      "release_year": 2023,
+      "rating": 7.8,
+      "vote_count": 650,
+      "poster_url": null,
+      "genres": [
+        "Adventure",
+        "Science Fiction"
+      ],
+      "source": "demo"
+    },
+    {
+      "id": -5,
+      "title": "Blue Hour",
+      "overview": "A photographer tries to reconnect with his family over one summer.",
+      "release_year": 2020,
+      "rating": 7.2,
+      "vote_count": 280,
+      "poster_url": null,
+      "genres": [
+        "Drama"
+      ],
+      "source": "demo"
+    },
+    {
+      "id": -6,
+      "title": "Runway Zero",
+      "overview": "A mechanic and a runaway pilot race to deliver a vital message.",
+      "release_year": 2022,
+      "rating": 6.9,
+      "vote_count": 390,
+      "poster_url": null,
+      "genres": [
+        "Action",
+        "Adventure"
+      ],
+      "source": "demo"
+    }
+  ],
+  "recommendations": {
+    "-1": [
+      {
+        "movie": {
+          "id": -4,
+          "title": "Beyond the Dunes",
+          "overview": "A cartographer crosses a desert with a map that changes at night.",
+          "release_year": 2023,
+          "rating": 7.8,
+          "vote_count": 650,
+          "poster_url": null,
+          "genres": [
+            "Adventure",
+            "Science Fiction"
+          ],
+          "source": "demo"
+        },
+        "similarity": 0.24749,
+        "shared_genres": [
+          "Science Fiction"
+        ],
+        "shared_terms": []
+      },
+      {
+        "movie": {
+          "id": -3,
+          "title": "Midnight Archive",
+          "overview": "An archivist discovers a forgotten city beneath the library.",
+          "release_year": 2025,
+          "rating": 8.1,
+          "vote_count": 710,
+          "poster_url": null,
+          "genres": [
+            "Mystery",
+            "Thriller"
+          ],
+          "source": "demo"
+        },
+        "similarity": 0.234364,
+        "shared_genres": [
+          "Thriller"
+        ],
+        "shared_terms": []
+      }
+    ],
+    "-2": [
+      {
+        "movie": {
+          "id": -5,
+          "title": "Blue Hour",
+          "overview": "A photographer tries to reconnect with his family over one summer.",
+          "release_year": 2020,
+          "rating": 7.2,
+          "vote_count": 280,
+          "poster_url": null,
+          "genres": [
+            "Drama"
+          ],
+          "source": "demo"
+        },
+        "similarity": 0.242562,
+        "shared_genres": [
+          "Drama"
+        ],
+        "shared_terms": []
+      }
+    ],
+    "-3": [
+      {
+        "movie": {
+          "id": -1,
+          "title": "The Last Signal",
+          "overview": "A radio engineer hears a transmission from tomorrow.",
+          "release_year": 2024,
+          "rating": 8.3,
+          "vote_count": 890,
+          "poster_url": null,
+          "genres": [
+            "Science Fiction",
+            "Thriller"
+          ],
+          "source": "demo"
+        },
+        "similarity": 0.234364,
+        "shared_genres": [
+          "Thriller"
+        ],
+        "shared_terms": []
+      }
+    ],
+    "-4": [
+      {
+        "movie": {
+          "id": -1,
+          "title": "The Last Signal",
+          "overview": "A radio engineer hears a transmission from tomorrow.",
+          "release_year": 2024,
+          "rating": 8.3,
+          "vote_count": 890,
+          "poster_url": null,
+          "genres": [
+            "Science Fiction",
+            "Thriller"
+          ],
+          "source": "demo"
+        },
+        "similarity": 0.24749,
+        "shared_genres": [
+          "Science Fiction"
+        ],
+        "shared_terms": []
+      },
+      {
+        "movie": {
+          "id": -6,
+          "title": "Runway Zero",
+          "overview": "A mechanic and a runaway pilot race to deliver a vital message.",
+          "release_year": 2022,
+          "rating": 6.9,
+          "vote_count": 390,
+          "poster_url": null,
+          "genres": [
+            "Action",
+            "Adventure"
+          ],
+          "source": "demo"
+        },
+        "similarity": 0.2155,
+        "shared_genres": [
+          "Adventure"
+        ],
+        "shared_terms": []
+      }
+    ],
+    "-5": [
+      {
+        "movie": {
+          "id": -2,
+          "title": "Paper Moons",
+          "overview": "Two strangers rebuild an abandoned cinema by the sea.",
+          "release_year": 2021,
+          "rating": 7.6,
+          "vote_count": 430,
+          "poster_url": null,
+          "genres": [
+            "Drama",
+            "Romance"
+          ],
+          "source": "demo"
+        },
+        "similarity": 0.242562,
+        "shared_genres": [
+          "Drama"
+        ],
+        "shared_terms": []
+      }
+    ],
+    "-6": [
+      {
+        "movie": {
+          "id": -4,
+          "title": "Beyond the Dunes",
+          "overview": "A cartographer crosses a desert with a map that changes at night.",
+          "release_year": 2023,
+          "rating": 7.8,
+          "vote_count": 650,
+          "poster_url": null,
+          "genres": [
+            "Adventure",
+            "Science Fiction"
+          ],
+          "source": "demo"
+        },
+        "similarity": 0.2155,
+        "shared_genres": [
+          "Adventure"
+        ],
+        "shared_terms": []
+      }
+    ]
+  }
+}

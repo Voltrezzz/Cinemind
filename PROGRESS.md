@@ -38,6 +38,13 @@
 
 The standard-library implementation makes the math transparent and avoids uninstalled ML dependencies. It refits the model on demand and scans the catalog; it is not optimized for a large production corpus. Demo accuracy is not a real-world quality estimate.
 
+## GitHub Pages preview
+
+- [x] Add a reproducible export containing only fictional data and precomputed Python recommendations.
+- [x] Support the existing catalog UI in static mode using a local request adapter.
+- [x] Pass 19 Python core tests and 4 JavaScript preview tests.
+- [ ] Deploy and test the complete FastAPI/TMDB service separately; Pages hosts static files only.
+
 ### Next phase
 
 After importing a real catalog and verifying the stack, Phase 3 will add semantic embeddings and vector retrieval for intent-based natural-language discovery, and compare lexical versus semantic retrieval.

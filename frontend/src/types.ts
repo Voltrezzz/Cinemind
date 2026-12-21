@@ -1,0 +1,34 @@
+export type Source = 'tmdb' | 'demo';
+export type Sort = 'popular' | 'rating' | 'newest' | 'title';
+export type View = 'discover' | 'semantic' | 'personal' | 'library';
+
+export interface Movie {
+  id: number;
+  title: string;
+  overview: string;
+  release_year: number | null;
+  rating: number;
+  vote_count: number;
+  poster_url: string | null;
+  backdrop_url?: string | null;
+  genres: string[];
+  source: Source;
+}
+export interface CatalogStatus { counts: Record<Source, number>; active_source: Source | null }
+export interface Filters { q: string; genre: string; year: string; min_rating: string; sort: Sort }
+export interface CatalogPage { items: Movie[]; total: number; page: number; total_pages: number }
+export interface Preference { rating: number | null; watchlisted: boolean }
+export type Preferences = Record<number, Preference>;
+export interface Profile { username: string }
+export interface LibraryItem extends Preference { movie: Movie }
+export interface Excerpt { movie_id: number; title: string; source: Source; overview_excerpt: string }
+export interface Evidence {
+  method: string; shared_genres: string[]; shared_terms: string[];
+  genre_contribution: number; plot_contribution: number; sources: Excerpt[];
+}
+export interface SimilarItem { movie: Movie; similarity: number; shared_genres: string[]; shared_terms: string[]; explanation: Evidence }
+export interface SemanticItem { movie: Movie; similarity: number }
+export interface PreferenceEvidence extends Preference { direction: 'positive' | 'negative'; pair: Evidence }
+export interface PersonalItem { movie: Movie; score: number; affinity: number; prior: number; because: string[]; evidence: PreferenceEvidence[] }
+export interface PersonalResult { personalized: boolean; items: PersonalItem[] }
+export interface CardResult { movie: Movie; similarity?: number; reason?: string; preference?: Preference }

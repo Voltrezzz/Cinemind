@@ -72,6 +72,35 @@ The local environment still lacks FastAPI, Sentence Transformers and FAISS. Test
 
 The preview is static and uses fictional data. It creates no real accounts; browser preferences are not synchronized across devices. The full-app account implementation is for local development, not a production-ready authentication system. Hybrid ranking is content-based, not collaborative filtering or learned user embeddings; its weights are heuristics.
 
-### Next phase
+## Phase 5: Retrieval-grounded explanations and UI polish
 
-Phase 5 will add retrieval-grounded recommendation explanations, referencing catalog evidence rather than inventing movie facts.
+- [x] Add structured pairwise evidence: shared genres, plot terms, exact synopsis excerpts with source IDs, and cosine-score decomposition.
+- [x] Explain positive and negative personalized ranking signals using the same retrieved metadata; retain the Phase 4 ranking formula.
+- [x] Regenerate the GitHub Pages preview locally with Python-exported evidence and browser/Python parity.
+- [x] Replace numeric rating selection with interactive five-star controls, provide a decorated audience score, render similarity percentages, and adopt a dark crimson/charcoal palette.
+- [x] Verify 37 passing Python tests (3 HTTP tests skipped), all 10 JavaScript tests, and JavaScript syntax.
+- [x] Render the static preview in Brave and manually verify details, percentage labels, expanded evidence, rating, personalized results, library and clear-rating interaction.
+- [ ] Import real TMDB movies with a configured API read token and independently evaluate recommendation quality.
+- [ ] Run full HTTP integration tests and real semantic inference once dependencies can be installed.
+- [ ] Publish the regenerated preview to GitHub Pages; it was not pushed during this phase.
+
+Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an LLM or claim generative RAG. The phase retains the intentionally fictional static dataset because no live TMDB credentials are configured. The new UI palette is a scoped polish pass; the React/TypeScript rebuild remains Phase 6.
+
+## Phase 6: React/TypeScript frontend and TMDB integration (implementation checkpoint)
+
+- [x] Author React/TypeScript frontend source, Vite configuration, API client, responsive cinematic theme, and typed movie/profile/evidence models.
+- [x] Preserve discover/search/filter/pagination, semantic search, account/library, ratings, watchlist, personalized ranking and recommendation evidence in the new source.
+- [x] Read TMDB API token from a private ignored `.env` or shell environment; never expose it to the browser. Prepare `.env` without overwriting an existing file.
+- [x] Add safe TMDB backdrop URLs and an additive database migration; retain existing movie and preference data.
+- [x] Add source counts and source-aware catalog queries; default to real imported films when available, with a labeled demo fallback.
+- [x] Serve the built React frontend from FastAPI when available; maintain the working Phase 5 fallback otherwise.
+- [x] Pass 41 core Python tests and all 10 reusable JavaScript tests. Parse the non-JSX TypeScript files with Node's TypeScript parser.
+- [ ] Install React/Vite/TypeScript dependencies, run the full typecheck/build, and render/validate the React frontend. The npm registry request was denied and offline cache was empty.
+- [x] User completed live TMDB import in their downloaded project: 200 upserts, 194 unique TMDB movies verified via a read-only database query, all with poster paths. Backdrop re-import on the new schema is pending.
+- [ ] Verify the full app HTTP endpoints, semantic inference, and PostgreSQL; publish a built preview separately only after validation.
+
+**Checkpoint:** the new frontend source exists, but no React build is available. The legacy frontend and regenerated static demo remain usable. A live import succeeded in the user's separate downloaded copy. The token and database remain private, and neither is part of the repository.
+
+### Next action
+
+Complete React build and visual validation; Phase 7 will improve backend optimization, security and reliability while retaining the working legacy interface.

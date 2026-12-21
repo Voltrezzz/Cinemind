@@ -47,6 +47,7 @@ class TMDBClient:
             vote_count=int(item.get("vote_count") or 0),
             poster_path=item.get("poster_path"),
             genres=tuple(genres[g] for g in item.get("genre_ids", []) if g in genres),
+            backdrop_path=item.get("backdrop_path"),
         )
 
     def pages(self, pages: int = 1, query: str = ""):

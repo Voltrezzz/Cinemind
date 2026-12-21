@@ -1,4 +1,6 @@
 import tempfile
+import sqlite3
+from contextlib import closing
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -53,6 +55,27 @@ class CatalogTests(unittest.TestCase):
                      {"min_rating": 11}, {"year": 1000}):
             with self.assertRaises(ValueError):
                 self.db.search(**args)
+
+    def test_real_movies_take_priority_and_sources_stay_separate(self):
+        real = replace(DEMO_MOVIES[0], id=42, source="tmdb", genres=("Action",), backdrop_path="/backdrop.jpg")
+        self.db.upsert([real])
+        self.assertEqual(self.db.source_counts(), {"tmdb": 1, "demo": 6})
+        self.assertEqual(self.db.search()["total"], 1)
+        self.assertEqual(self.db.search(source="demo")["total"], 6)
+        self.assertEqual(self.db.genres(), ["Action"])
+        self.assertEqual(self.db.get(42), real)
+        self.assertEqual(self.db.semantic_movies(), [real])
+
+    def test_existing_database_migration_preserves_movies(self):
+        path = Path(self.temp.name) / "legacy.db"
+        with closing(sqlite3.connect(path)) as conn, conn:
+            conn.execute("CREATE TABLE movies(id INTEGER PRIMARY KEY, title TEXT, overview TEXT, release_year INTEGER, rating REAL, vote_count INTEGER, poster_path TEXT, source TEXT)")
+            conn.execute("INSERT INTO movies VALUES (1,'Old movie','Plot',2020,7,30,'/old.jpg','tmdb')")
+        legacy = Catalog("sqlite:///" + str(path))
+        legacy.init()
+        legacy.init()
+        self.assertEqual(legacy.get(1).title, "Old movie")
+        self.assertIsNone(legacy.get(1).backdrop_path)
 
 
 if __name__ == "__main__":

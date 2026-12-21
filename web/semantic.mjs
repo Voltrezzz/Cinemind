@@ -28,7 +28,7 @@ export function rankVectors(movies, vectors, query, limit = 10) {
 
 export function createBrowserSearch(load = async onProgress => {
   onProgress("Loading the local language model for the first search…");
-  const {pipeline, env} = await import(LIBRARY);
+  const {pipeline, env} = await import(/* @vite-ignore */ LIBRARY);
   env.allowLocalModels = false;
   env.useBrowserCache = true;
   return pipeline("feature-extraction", JS_MODEL, {

@@ -12,6 +12,7 @@ data/
 *.sqlite3
 node_modules/
 dist/
+dist-demo/
 build/
 *.egg-info/
 .DS_Store

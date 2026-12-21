@@ -16,7 +16,8 @@ SCHEMA = (
         rating REAL NOT NULL CHECK (rating >= 0 AND rating <= 10),
         vote_count INTEGER NOT NULL CHECK (vote_count >= 0),
         poster_path TEXT,
-        source TEXT NOT NULL CHECK (source IN ('tmdb', 'demo'))
+        source TEXT NOT NULL CHECK (source IN ('tmdb', 'demo')),
+        backdrop_path TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS movie_genres (
         movie_id INTEGER NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
@@ -72,21 +73,26 @@ class Catalog:
         with self.connection() as conn:
             for statement in (*SCHEMA, *PROFILE_SCHEMA):
                 self.execute(conn, statement)
+            # Non-destructive migration for databases created in Phases 1-5.
+            if self.postgres:
+                self.execute(conn, "ALTER TABLE movies ADD COLUMN IF NOT EXISTS backdrop_path TEXT")
+            elif "backdrop_path" not in {row[1] for row in self.execute(conn, "PRAGMA table_info(movies)")}:
+                self.execute(conn, "ALTER TABLE movies ADD COLUMN backdrop_path TEXT")
 
     def upsert(self, movies: list[Movie]) -> int:
         with self.connection() as conn:
             for movie in movies:
                 self.execute(conn, """
                     INSERT INTO movies(id, title, overview, release_year, rating,
-                                       vote_count, poster_path, source)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                       vote_count, poster_path, source, backdrop_path)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         title=excluded.title, overview=excluded.overview,
                         release_year=excluded.release_year, rating=excluded.rating,
                         vote_count=excluded.vote_count, poster_path=excluded.poster_path,
-                        source=excluded.source
+                        source=excluded.source, backdrop_path=excluded.backdrop_path
                     """, (movie.id, movie.title, movie.overview, movie.release_year,
-                          movie.rating, movie.vote_count, movie.poster_path, movie.source))
+                          movie.rating, movie.vote_count, movie.poster_path, movie.source, movie.backdrop_path))
                 self.execute(conn, "DELETE FROM movie_genres WHERE movie_id=?", (movie.id,))
                 for genre in sorted(set(movie.genres)):
                     self.execute(conn, "INSERT INTO movie_genres(movie_id, genre) VALUES (?, ?)",
@@ -94,7 +100,7 @@ class Catalog:
         return len(movies)
 
     def _movie(self, row, genres) -> Movie:
-        return Movie(*row[:7], tuple(genres), row[7])
+        return Movie(*row[:7], tuple(genres), row[7], row[8])
 
     def _attach_genres(self, conn, rows) -> list[Movie]:
         if not rows:
@@ -115,10 +121,24 @@ class Catalog:
             movies = self._attach_genres(conn, rows)
             return movies[0] if movies else None
 
-    def genres(self) -> list[str]:
+    def source_counts(self) -> dict[str, int]:
+        with self.connection() as conn:
+            counts = dict(self.execute(conn, "SELECT source, COUNT(*) FROM movies GROUP BY source").fetchall())
+        return {"tmdb": counts.get("tmdb", 0), "demo": counts.get("demo", 0)}
+
+    def _source_condition(self, source):
+        if source == "auto":
+            return ("m.source = CASE WHEN EXISTS (SELECT 1 FROM movies WHERE source = 'tmdb') "
+                    "THEN 'tmdb' ELSE 'demo' END", [])
+        if source not in {"tmdb", "demo"}:
+            raise ValueError("Invalid catalog source")
+        return "m.source = ?", [source]
+
+    def genres(self, source="auto") -> list[str]:
+        condition, params = self._source_condition(source)
         with self.connection() as conn:
             return [row[0] for row in self.execute(
-                conn, "SELECT DISTINCT genre FROM movie_genres ORDER BY genre").fetchall()]
+                conn, f"SELECT DISTINCT g.genre FROM movie_genres g JOIN movies m ON g.movie_id=m.id WHERE {condition} ORDER BY g.genre", params).fetchall()]
 
     def recommendation_movies(self, movie_id: int) -> list[Movie]:
         """Load a single-source catalog in one query, including all genres."""
@@ -138,7 +158,7 @@ class Catalog:
         with self.connection() as conn:
             rows = self.execute(conn, f"""
                 SELECT m.id, m.title, m.overview, m.release_year, m.rating,
-                       m.vote_count, m.poster_path, m.source, g.genre
+                       m.vote_count, m.poster_path, m.source, m.backdrop_path, g.genre
                 FROM movies m LEFT JOIN movie_genres g ON m.id = g.movie_id
                 WHERE {condition}
                 ORDER BY m.id, g.genre
@@ -146,21 +166,22 @@ class Catalog:
         records = {}
         genres = {}
         for row in rows:
-            records.setdefault(row[0], row[:8])
+            records.setdefault(row[0], row[:9])
             genres.setdefault(row[0], [])
-            if row[8] is not None:
-                genres[row[0]].append(row[8])
+            if row[9] is not None:
+                genres[row[0]].append(row[9])
         return [self._movie(row, genres[mid]) for mid, row in records.items()]
 
     def search(self, q="", genre="", year=None, min_rating=0.0, sort="popular",
-               page=1, page_size=24) -> dict:
+               page=1, page_size=24, source="auto") -> dict:
         if sort not in SORTS:
             raise ValueError("Invalid sort order")
         if not 1 <= page <= 10000 or not 1 <= page_size <= 100:
             raise ValueError("Page or page size out of range")
         if not 0 <= min_rating <= 10 or (year is not None and not 1870 <= year <= 2200):
             raise ValueError("Year or rating out of range")
-        clauses, params = ["m.rating >= ?"], [min_rating]
+        condition, selected = self._source_condition(source)
+        clauses, params = ["m.rating >= ?", condition], [min_rating, *selected]
         if q.strip():
             term = q.strip().lower().replace("!", "!!").replace("%", "!%").replace("_", "!_")
             clauses.append("(LOWER(m.title) LIKE ? ESCAPE '!' OR LOWER(m.overview) LIKE ? ESCAPE '!')")

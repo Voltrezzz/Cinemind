@@ -14,7 +14,8 @@
         "Science Fiction",
         "Thriller"
       ],
-      "source": "demo"
+      "source": "demo",
+      "backdrop_url": null
     },
     {
       "id": -2,
@@ -28,7 +29,8 @@
         "Drama",
         "Romance"
       ],
-      "source": "demo"
+      "source": "demo",
+      "backdrop_url": null
     },
     {
       "id": -3,
@@ -42,7 +44,8 @@
         "Mystery",
         "Thriller"
       ],
-      "source": "demo"
+      "source": "demo",
+      "backdrop_url": null
     },
     {
       "id": -4,
@@ -56,7 +59,8 @@
         "Adventure",
         "Science Fiction"
       ],
-      "source": "demo"
+      "source": "demo",
+      "backdrop_url": null
     },
     {
       "id": -5,
@@ -69,7 +73,8 @@
       "genres": [
         "Drama"
       ],
-      "source": "demo"
+      "source": "demo",
+      "backdrop_url": null
     },
     {
       "id": -6,
@@ -83,7 +88,8 @@
         "Action",
         "Adventure"
       ],
-      "source": "demo"
+      "source": "demo",
+      "backdrop_url": null
     }
   ],
   "recommendations": {
@@ -101,13 +107,37 @@
             "Adventure",
             "Science Fiction"
           ],
-          "source": "demo"
+          "source": "demo",
+          "backdrop_url": null
         },
         "similarity": 0.24749,
         "shared_genres": [
           "Science Fiction"
         ],
-        "shared_terms": []
+        "shared_terms": [],
+        "explanation": {
+          "method": "catalog-evidence-v1",
+          "shared_genres": [
+            "Science Fiction"
+          ],
+          "shared_terms": [],
+          "genre_contribution": 0.24749,
+          "plot_contribution": 0,
+          "sources": [
+            {
+              "movie_id": -1,
+              "title": "The Last Signal",
+              "source": "demo",
+              "overview_excerpt": "A radio engineer hears a transmission from tomorrow."
+            },
+            {
+              "movie_id": -4,
+              "title": "Beyond the Dunes",
+              "source": "demo",
+              "overview_excerpt": "A cartographer crosses a desert with a map that changes at night."
+            }
+          ]
+        }
       },
       {
         "movie": {
@@ -122,13 +152,37 @@
             "Mystery",
             "Thriller"
           ],
-          "source": "demo"
+          "source": "demo",
+          "backdrop_url": null
         },
         "similarity": 0.234364,
         "shared_genres": [
           "Thriller"
         ],
-        "shared_terms": []
+        "shared_terms": [],
+        "explanation": {
+          "method": "catalog-evidence-v1",
+          "shared_genres": [
+            "Thriller"
+          ],
+          "shared_terms": [],
+          "genre_contribution": 0.234364,
+          "plot_contribution": 0,
+          "sources": [
+            {
+              "movie_id": -1,
+              "title": "The Last Signal",
+              "source": "demo",
+              "overview_excerpt": "A radio engineer hears a transmission from tomorrow."
+            },
+            {
+              "movie_id": -3,
+              "title": "Midnight Archive",
+              "source": "demo",
+              "overview_excerpt": "An archivist discovers a forgotten city beneath the library."
+            }
+          ]
+        }
       }
     ],
     "-2": [
@@ -144,13 +198,37 @@
           "genres": [
             "Drama"
           ],
-          "source": "demo"
+          "source": "demo",
+          "backdrop_url": null
         },
         "similarity": 0.242562,
         "shared_genres": [
           "Drama"
         ],
-        "shared_terms": []
+        "shared_terms": [],
+        "explanation": {
+          "method": "catalog-evidence-v1",
+          "shared_genres": [
+            "Drama"
+          ],
+          "shared_terms": [],
+          "genre_contribution": 0.242562,
+          "plot_contribution": 0,
+          "sources": [
+            {
+              "movie_id": -2,
+              "title": "Paper Moons",
+              "source": "demo",
+              "overview_excerpt": "Two strangers rebuild an abandoned cinema by the sea."
+            },
+            {
+              "movie_id": -5,
+              "title": "Blue Hour",
+              "source": "demo",
+              "overview_excerpt": "A photographer tries to reconnect with his family over one summer."
+            }
+          ]
+        }
       }
     ],
     "-3": [
@@ -167,13 +245,37 @@
             "Science Fiction",
             "Thriller"
           ],
-          "source": "demo"
+          "source": "demo",
+          "backdrop_url": null
         },
         "similarity": 0.234364,
         "shared_genres": [
           "Thriller"
         ],
-        "shared_terms": []
+        "shared_terms": [],
+        "explanation": {
+          "method": "catalog-evidence-v1",
+          "shared_genres": [
+            "Thriller"
+          ],
+          "shared_terms": [],
+          "genre_contribution": 0.234364,
+          "plot_contribution": 0,
+          "sources": [
+            {
+              "movie_id": -3,
+              "title": "Midnight Archive",
+              "source": "demo",
+              "overview_excerpt": "An archivist discovers a forgotten city beneath the library."
+            },
+            {
+              "movie_id": -1,
+              "title": "The Last Signal",
+              "source": "demo",
+              "overview_excerpt": "A radio engineer hears a transmission from tomorrow."
+            }
+          ]
+        }
       }
     ],
     "-4": [
@@ -190,13 +292,37 @@
             "Science Fiction",
             "Thriller"
           ],
-          "source": "demo"
+          "source": "demo",
+          "backdrop_url": null
         },
         "similarity": 0.24749,
         "shared_genres": [
           "Science Fiction"
         ],
-        "shared_terms": []
+        "shared_terms": [],
+        "explanation": {
+          "method": "catalog-evidence-v1",
+          "shared_genres": [
+            "Science Fiction"
+          ],
+          "shared_terms": [],
+          "genre_contribution": 0.24749,
+          "plot_contribution": 0,
+          "sources": [
+            {
+              "movie_id": -4,
+              "title": "Beyond the Dunes",
+              "source": "demo",
+              "overview_excerpt": "A cartographer crosses a desert with a map that changes at night."
+            },
+            {
+              "movie_id": -1,
+              "title": "The Last Signal",
+              "source": "demo",
+              "overview_excerpt": "A radio engineer hears a transmission from tomorrow."
+            }
+          ]
+        }
       },
       {
         "movie": {
@@ -211,13 +337,37 @@
             "Action",
             "Adventure"
           ],
-          "source": "demo"
+          "source": "demo",
+          "backdrop_url": null
         },
         "similarity": 0.2155,
         "shared_genres": [
           "Adventure"
         ],
-        "shared_terms": []
+        "shared_terms": [],
+        "explanation": {
+          "method": "catalog-evidence-v1",
+          "shared_genres": [
+            "Adventure"
+          ],
+          "shared_terms": [],
+          "genre_contribution": 0.2155,
+          "plot_contribution": 0,
+          "sources": [
+            {
+              "movie_id": -4,
+              "title": "Beyond the Dunes",
+              "source": "demo",
+              "overview_excerpt": "A cartographer crosses a desert with a map that changes at night."
+            },
+            {
+              "movie_id": -6,
+              "title": "Runway Zero",
+              "source": "demo",
+              "overview_excerpt": "A mechanic and a runaway pilot race to deliver a vital message."
+            }
+          ]
+        }
       }
     ],
     "-5": [
@@ -234,13 +384,37 @@
             "Drama",
             "Romance"
           ],
-          "source": "demo"
+          "source": "demo",
+          "backdrop_url": null
         },
         "similarity": 0.242562,
         "shared_genres": [
           "Drama"
         ],
-        "shared_terms": []
+        "shared_terms": [],
+        "explanation": {
+          "method": "catalog-evidence-v1",
+          "shared_genres": [
+            "Drama"
+          ],
+          "shared_terms": [],
+          "genre_contribution": 0.242562,
+          "plot_contribution": 0,
+          "sources": [
+            {
+              "movie_id": -5,
+              "title": "Blue Hour",
+              "source": "demo",
+              "overview_excerpt": "A photographer tries to reconnect with his family over one summer."
+            },
+            {
+              "movie_id": -2,
+              "title": "Paper Moons",
+              "source": "demo",
+              "overview_excerpt": "Two strangers rebuild an abandoned cinema by the sea."
+            }
+          ]
+        }
       }
     ],
     "-6": [
@@ -257,13 +431,37 @@
             "Adventure",
             "Science Fiction"
           ],
-          "source": "demo"
+          "source": "demo",
+          "backdrop_url": null
         },
         "similarity": 0.2155,
         "shared_genres": [
           "Adventure"
         ],
-        "shared_terms": []
+        "shared_terms": [],
+        "explanation": {
+          "method": "catalog-evidence-v1",
+          "shared_genres": [
+            "Adventure"
+          ],
+          "shared_terms": [],
+          "genre_contribution": 0.2155,
+          "plot_contribution": 0,
+          "sources": [
+            {
+              "movie_id": -6,
+              "title": "Runway Zero",
+              "source": "demo",
+              "overview_excerpt": "A mechanic and a runaway pilot race to deliver a vital message."
+            },
+            {
+              "movie_id": -4,
+              "title": "Beyond the Dunes",
+              "source": "demo",
+              "overview_excerpt": "A cartographer crosses a desert with a map that changes at night."
+            }
+          ]
+        }
       }
     ]
   },

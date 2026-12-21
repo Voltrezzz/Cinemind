@@ -50,8 +50,8 @@ def export_preview(root: Path) -> None:
             .replace("MOVIE CATALOG", "DEMO CATALOG")
             .replace("Explore the imported catalog by title, genre, year and rating.",
                      "Explore six fictional movies and discover related films using Cinemind’s TF-IDF recommendations.")
-            .replace('<span>Cinemind · Phase 4</span>',
-                     '<span>Cinemind · Phase 4 preview</span>')
+            .replace('<span>Cinemind · Phase 5</span>',
+                     '<span>Cinemind · Phase 5 preview</span>')
             .replace("This product uses the TMDB API but is not endorsed or certified by TMDB.",
                      "Fictional sample data · Recommendations calculated in Python at export time."))
     (docs / "index.html").write_text(html, encoding="utf-8", newline="\n")

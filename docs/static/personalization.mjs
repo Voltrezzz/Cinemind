@@ -40,9 +40,18 @@ export function rankPreview(data, preferences, limit = 10) {
     const popularity = maxVotes ? Math.log1p(movie.vote_count) / Math.log1p(maxVotes) : 0;
     const prior = .5 * popularity + .5 * movie.rating / 10;
     const score = signals.length ? .8 * affinity + .2 * prior : prior;
-    const because = contributions.filter(([, value]) => value > 0)
-      .sort((a, b) => b[1] - a[1] || a[0].id - b[0].id).slice(0, 2).map(([seed]) => seed.title);
-    return {movie, score: round(score), affinity: round(affinity), prior: round(prior), because};
+    const positive = contributions.filter(([, value]) => value > 0)
+      .sort((a, b) => b[1] - a[1] || a[0].id - b[0].id).slice(0, 2);
+    const negative = contributions.filter(([, value]) => value < 0)
+      .sort((a, b) => a[1] - b[1] || a[0].id - b[0].id).slice(0, 2);
+    const because = positive.map(([seed]) => seed.title);
+    const evidence = [...positive, ...negative].map(([seed, value]) => ({
+      direction: value > 0 ? "positive" : "negative",
+      rating: preferences[seed.id].rating,
+      watchlisted: preferences[seed.id].watchlisted,
+      pair: data.recommendations[seed.id].find(item => item.movie.id === movie.id).explanation,
+    }));
+    return {movie, score: round(score), affinity: round(affinity), prior: round(prior), because, evidence};
   }).sort((a, b) => b.score - a.score || b.movie.vote_count - a.movie.vote_count || a.movie.id - b.movie.id);
   return {method: "hybrid-preferences-v1", personalized: signals.length > 0, items: items.slice(0, limit)};
 }

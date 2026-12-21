@@ -8,6 +8,7 @@ from math import log, sqrt
 import re
 
 from .models import Movie
+from .explanations import explain_pair
 
 
 METHOD = "tfidf-cosine-v1"
@@ -65,7 +66,6 @@ class Recommender:
             raise ValueError("Limit must be between 1 and 50")
         if movie_id not in self.movies:
             raise KeyError(movie_id)
-        seed = self.movies[movie_id]
         query = self.vectors[movie_id]
         ranked = []
         for candidate_id, vector in self.vectors.items():
@@ -78,17 +78,13 @@ class Recommender:
         ranked.sort(key=lambda pair: (-pair[0], -pair[1].vote_count, pair[1].id))
         results = []
         for score, movie in ranked[:limit]:
-            vector = self.vectors[movie.id]
-            terms = sorted(
-                (key for key in query.keys() & vector.keys() if key.startswith("plot:")),
-                key=lambda key: (-query[key] * vector[key], key),
-            )
-            seed_genres = {g.casefold() for g in seed.genres}
+            evidence = explain_pair(self.movies[movie_id], movie, query, self.vectors[movie.id])
             results.append({
                 "movie": movie.as_dict(),
                 "similarity": round(score, 6),
-                "shared_genres": sorted({g for g in movie.genres if g.casefold() in seed_genres}),
-                "shared_terms": [term.removeprefix("plot:") for term in terms[:5]],
+                "shared_genres": evidence["shared_genres"],
+                "shared_terms": evidence["shared_terms"],
+                "explanation": evidence,
             })
         return results
 

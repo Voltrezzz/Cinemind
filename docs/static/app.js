@@ -1,6 +1,6 @@
-import { previewRequest } from "./preview.mjs?v=1457126eff28";
-import { createBrowserSearch } from "./semantic.mjs?v=1457126eff28";
-import { rankPreview, readPreferences, savePreference } from "./personalization.mjs?v=1457126eff28";
+import { previewRequest } from "./preview.mjs?v=0e15c87aaafd";
+import { createBrowserSearch } from "./semantic.mjs?v=0e15c87aaafd";
+import { rankPreview, readPreferences, savePreference } from "./personalization.mjs?v=0e15c87aaafd";
 
 const form = document.querySelector("#filters");
 const semanticForm = document.querySelector("#semantic-search");
@@ -39,7 +39,7 @@ function element(tag, text, className) {
 
 function getPreviewData() {
     if (!previewData) {
-      previewData = fetch(new URL("./catalog.json?v=1457126eff28", import.meta.url))
+      previewData = fetch(new URL("./catalog.json?v=0e15c87aaafd", import.meta.url))
         .then(response => {
           if (!response.ok) throw new Error("Demo data unavailable");
           return response.json();
@@ -141,21 +141,38 @@ function preferenceControls(movie) {
   }
   let pref = preferences[movie.id] || {rating:null, watchlisted:false};
   const actions = element("div", null, "preference-actions");
-  const label = element("label", "Your rating (out of 5)");
-  const select = element("select");
-  for (const [value, text] of [["", "Not rated"], ["1", "1 — Disliked"], ["2", "2 — Below average"], ["3", "3 — Neutral"], ["4", "4 — Liked"], ["5", "5 — Loved"]]) {
-    const option = element("option", text); option.value = value; select.append(option);
-  }
-  label.append(select);
+  const ratingBox = element("div", null, "rating-box");
+  const ratingLabel = element("span", "Your rating", "rating-label");
+  const stars = element("div", null, "rating-stars");
+  stars.setAttribute("role", "group"); stars.setAttribute("aria-label", "Rate this movie out of five stars");
+  const captions = ["Not rated", "Disliked", "Below average", "Neutral", "Liked", "Loved it"];
+  const buttons = Array.from({length:5}, (_, index) => {
+    const value = index + 1;
+    const button = element("button", "\u2605", "star-button");
+    button.type = "button";
+    button.setAttribute("aria-label", `${value} ${value === 1 ? "star" : "stars"}: ${captions[value]}`);
+    button.addEventListener("click", () => persist({...pref, rating:value}));
+    stars.append(button);
+    return button;
+  });
+  const ratingCaption = element("span", "Not rated", "rating-caption");
+  const clear = element("button", "Clear rating", "clear-rating"); clear.type = "button";
+  clear.addEventListener("click", () => persist({...pref, rating:null}));
+  ratingBox.append(ratingLabel, stars, ratingCaption, clear);
   const save = element("button"); save.type = "button";
   const message = element("p", ""); message.setAttribute("role", "status");
   function update() {
-    select.value = pref.rating ?? "";
+    buttons.forEach((button, index) => {
+      button.classList.toggle("filled", index < (pref.rating ?? 0));
+      button.setAttribute("aria-pressed", String(index + 1 === pref.rating));
+    });
+    ratingCaption.textContent = pref.rating ? `${pref.rating}/5 - ${captions[pref.rating]}` : captions[0];
+    clear.hidden = pref.rating === null;
     save.textContent = pref.watchlisted ? "Remove from watchlist" : "Add to watchlist";
     save.setAttribute("aria-pressed", String(pref.watchlisted));
   }
   async function persist(next) {
-    select.disabled = save.disabled = true;
+    [...buttons, clear, save].forEach(button => button.disabled = true);
     try {
       if (isDemo) preferences = savePreference(localStorage, movie.id, next);
       else {
@@ -167,12 +184,60 @@ function preferenceControls(movie) {
       message.textContent = "Saved. Your recommendations have been updated.";
       if (view === "personal" || view === "library") loadProfileView(view);
     } catch (error) { message.textContent = "Could not save: " + error.message; }
-    finally { update(); select.disabled = save.disabled = false; }
+    finally { update(); [...buttons, clear, save].forEach(button => button.disabled = false); }
   }
-  select.addEventListener("change", () => persist({...pref, rating:select.value ? Number(select.value) : null}));
   save.addEventListener("click", () => persist({...pref, watchlisted:!pref.watchlisted}));
-  update(); actions.append(label, save); section.append(actions, message);
+  update(); actions.append(ratingBox, save); section.append(actions, message);
   return section;
+}
+
+function similarityLabel(value) {
+  return `${Math.round(value * 100)}% similarity`;
+}
+
+function audienceRating(movie) {
+  const block = element("div", null, "audience-rating");
+  if (!movie.vote_count) { block.append(element("span", "Not yet rated")); return block; }
+  const stars = element("span", "\u2605\u2605\u2605\u2605\u2605", "audience-stars");
+  stars.setAttribute("aria-hidden", "true");
+  const fill = element("span", "\u2605\u2605\u2605\u2605\u2605", "audience-stars-fill");
+  fill.style.width = `${Math.max(0, Math.min(100, movie.rating * 10))}%`;
+  stars.append(fill);
+  block.append(stars, element("strong", movie.rating.toFixed(1) + "/10"),
+    element("span", `${movie.vote_count.toLocaleString()} ${movie.source === "demo" ? "demo" : "TMDB"} votes`, "rating-caption"));
+  return block;
+}
+
+function evidencePanel(item) {
+  const panel = element("details", null, "evidence-panel");
+  panel.append(element("summary", "Why this recommendation?"));
+  const evidence = item.explanation;
+  if (!evidence) return panel;
+  const total = evidence.genre_contribution + evidence.plot_contribution;
+  if (total > 0) {
+    const genreShare = Math.round(100 * evidence.genre_contribution / total);
+    panel.append(element("p", `Share of this similarity score: ${genreShare}% genre features, ${100 - genreShare}% plot words.`, "evidence-breakdown"));
+  }
+  if (evidence.shared_genres.length) panel.append(element("p", "Shared genres: " + evidence.shared_genres.join(", ")));
+  if (evidence.shared_terms.length) panel.append(element("p", "Shared plot words: " + evidence.shared_terms.join(", ")));
+  for (const source of evidence.sources) {
+    if (!source.overview_excerpt) continue;
+    const quote = element("blockquote", null, "evidence-quote");
+    quote.append(element("cite", `${source.title} - ${source.source === "demo" ? "Demo catalog" : "TMDB"} synopsis excerpt`),
+      element("p", source.overview_excerpt));
+    panel.append(quote);
+  }
+  return panel;
+}
+
+function profileReason(item, personalized) {
+  if (!personalized) return "Suggested using catalog rating and popularity.";
+  if (!item.evidence?.length) return "No overlapping preference signals; ranked using catalog rating and popularity.";
+  return item.evidence.map(({pair, direction, rating}) => {
+    const name = pair.sources[0].title;
+    const overlap = [...pair.shared_genres, ...pair.shared_terms].slice(0, 3).join(", ");
+    return `${direction === "positive" ? "Boosted" : "Lowered"} by ${name} (${rating == null ? "watchlist" : rating + "/5"}): ${overlap}`;
+  }).join(". ");
 }
 
 function meta(movie) {
@@ -203,7 +268,7 @@ function card(movie, similarity, reason) {
   body.append(element("div", movie.title, "card-title"), meta(movie),
     element("div", movie.genres.join(" · "), "tags"));
   if (typeof similarity === "number") body.append(
-    element("div", "Similarity " + similarity.toFixed(3), "semantic-score"));
+    element("div", similarityLabel(similarity), "semantic-score"));
   if (reason) body.append(element("div", reason, "reason"));
   button.append(poster(movie), body);
   button.addEventListener("click", () => showMovie(movie.id));
@@ -218,8 +283,12 @@ async function showMovie(id) {
   try {
     const movie = await json("/api/movies/" + encodeURIComponent(id), request.signal);
     if (request.signal.aborted) return;
-    content.replaceChildren(element("h2", movie.title), meta(movie),
-      element("p", movie.genres.join(" · ")), element("p", movie.overview || "No overview available."));
+    const hero = element("div", null, "detail-hero");
+    const info = element("div", null, "detail-info");
+    info.append(element("h2", movie.title), element("div", [movie.release_year, ...movie.genres].filter(Boolean).join(" \u00b7 "), "detail-meta"),
+      audienceRating(movie), element("p", movie.overview || "No overview available."));
+    hero.append(poster(movie), info);
+    content.replaceChildren(hero);
     content.append(preferenceControls(movie));
   } catch (err) {
     if (err.name !== "AbortError") content.replaceChildren(element("p", "Could not load movie details."));
@@ -231,6 +300,7 @@ async function showMovie(id) {
   const list = element("div", "Finding similar movies...", "similar-list");
   list.setAttribute("role", "status");
   section.append(heading, list);
+  section.append(element("p", "Similarity measures catalog feature overlap, not the chance you will like a film.", "rating-caption"));
   content.append(section);
   try {
     const data = await json("/api/movies/" + encodeURIComponent(id) + "/recommendations?limit=5", request.signal);
@@ -248,10 +318,12 @@ async function showMovie(id) {
         item.shared_terms.length ? "Plot terms: " + item.shared_terms.join(", ") : "",
       ].filter(Boolean);
       row.append(element("strong", item.movie.title),
-        element("span", "Similarity " + item.similarity.toFixed(3), "similar-score"),
+        element("span", similarityLabel(item.similarity), "similar-score"),
         element("small", reasons.join(" | ")));
       row.addEventListener("click", () => showMovie(item.movie.id));
-      list.append(row);
+      const result = element("article", null, "similar-item");
+      result.append(row, evidencePanel(item));
+      list.append(result);
     }
   } catch (err) {
     if (err.name !== "AbortError") list.textContent = "Similar movies could not be loaded.";
@@ -359,7 +431,7 @@ async function loadProfileView(mode) {
       const data = isDemo ? rankPreview(await getPreviewData(), preferences) : await privateRequest("/api/me/recommendations");
       if (request.signal.aborted) return;
       grid.replaceChildren(...data.items.map(item => card(item.movie, undefined,
-        item.because.length ? "Because of " + item.because.join(", ") : "")));
+        profileReason(item, data.personalized))));
       count.textContent = `${data.items.length} picks`;
       status.textContent = !data.items.length ? "You have saved or rated every available movie." : data.personalized
         ? "Ranked using your ratings, watchlist and movie metadata. Saved or rated films are excluded."

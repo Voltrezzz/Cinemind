@@ -2,6 +2,7 @@
 from math import log1p
 
 from .recommendation import Recommender, sparse_cosine
+from .explanations import explain_pair
 
 METHOD = "hybrid-preferences-v1"
 
@@ -33,10 +34,17 @@ def rank(movies, preferences, limit=10):
         score = 0.8 * affinity + 0.2 * prior if signals else prior
         evidence = sorted(((mid, value) for mid, value in contributions if value > 0),
                           key=lambda item: (-item[1], item[0]))[:2]
-        ranked.append((score, movie, affinity, prior, [model.movies[mid].title for mid, _ in evidence]))
+        negative = sorted(((mid, value) for mid, value in contributions if value < 0),
+                          key=lambda item: (item[1], item[0]))[:2]
+        ranked.append((score, movie, affinity, prior, evidence, negative))
     ranked.sort(key=lambda row: (-round(row[0], 6), -row[1].vote_count, row[1].id))
     return {"method": METHOD, "personalized": bool(signals), "items": [
         {"movie": movie.as_dict(), "score": round(score, 6), "affinity": round(affinity, 6),
-         "prior": round(prior, 6), "because": because}
-        for score, movie, affinity, prior, because in ranked[:limit]
+         "prior": round(prior, 6), "because": [model.movies[mid].title for mid, _ in positive],
+         "evidence": [{"direction": "positive" if value > 0 else "negative",
+                       "rating": preferences[mid].get("rating"),
+                       "watchlisted": preferences[mid].get("watchlisted", False),
+                       "pair": explain_pair(model.movies[mid], movie, model.vectors[mid], model.vectors[movie.id])}
+                      for mid, value in positive + negative]}
+        for score, movie, affinity, prior, positive, negative in ranked[:limit]
     ]}

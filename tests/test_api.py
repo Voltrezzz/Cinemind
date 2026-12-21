@@ -52,6 +52,8 @@ class APITests(unittest.TestCase):
             db.upsert(DEMO_MOVIES)
             with TestClient(create_app(db)) as client:
                 self.assertEqual(client.get("/api/health").json(), {"status": "ok"})
+                self.assertEqual(client.get("/api/catalog").json(), {"counts": {"tmdb": 0, "demo": 6}, "active_source": "demo"})
+                self.assertEqual(client.get("/api/movies?source=tmdb").json()["total"], 0)
                 self.assertEqual(client.get("/").status_code, 200)
                 self.assertEqual(client.get("/static/app.js").status_code, 200)
                 response = client.get("/api/movies", params={"genre": "Thriller", "min_rating": 8})
@@ -66,6 +68,9 @@ class APITests(unittest.TestCase):
                 self.assertEqual(recs.status_code, 200)
                 self.assertEqual(recs.json()["method"], "tfidf-cosine-v1")
                 self.assertEqual(len(recs.json()["items"]), 2)
+                evidence = recs.json()["items"][0]["explanation"]
+                self.assertEqual(evidence["method"], "catalog-evidence-v1")
+                self.assertEqual(evidence["sources"][0]["movie_id"], -1)
                 self.assertNotIn(-1, [r["movie"]["id"] for r in recs.json()["items"]])
                 self.assertEqual(client.get("/api/movies/999/recommendations").status_code, 404)
                 self.assertEqual(client.get("/api/movies/-1/recommendations?limit=51").status_code, 422)

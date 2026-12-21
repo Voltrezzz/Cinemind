@@ -39,9 +39,14 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
         db.init()
         yield
 
-    app = FastAPI(title="Cinemind Catalog API", version="0.4.0", lifespan=lifespan)
-    static = Path(__file__).resolve().parents[1] / "web"
+    app = FastAPI(title="Cinemind Catalog API", version="0.6.0", lifespan=lifespan)
+    root = Path(__file__).resolve().parents[1]
+    static = root / "web"
+    frontend = root / "frontend" / "dist"
+    built_frontend = (frontend / "index.html").is_file() and (frontend / "assets").is_dir()
     app.mount("/static", StaticFiles(directory=static), name="static")
+    if built_frontend:
+        app.mount("/assets", StaticFiles(directory=frontend / "assets"), name="frontend-assets")
 
     @app.middleware("http")
     async def private_routes(request: Request, call_next):
@@ -118,7 +123,7 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
 
     @app.get("/", include_in_schema=False)
     def home():
-        return FileResponse(static / "index.html")
+        return FileResponse((frontend if built_frontend else static) / "index.html")
 
     @app.get("/api/health")
     def health():
@@ -128,8 +133,13 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
         return {"status": "ok"}
 
     @app.get("/api/genres")
-    def genres():
-        return {"items": db.genres()}
+    def genres(source: Literal["auto", "tmdb", "demo"] = "auto"):
+        return {"items": db.genres(source)}
+
+    @app.get("/api/catalog")
+    def catalog_status():
+        counts = db.source_counts()
+        return {"counts": counts, "active_source": "tmdb" if counts["tmdb"] else "demo" if counts["demo"] else None}
 
     @app.get("/api/movies")
     def movies(q: str = Query("", max_length=200),
@@ -138,8 +148,9 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
                min_rating: float = Query(0, ge=0, le=10),
                sort: Literal["popular", "rating", "newest", "title"] = "popular",
                page: int = Query(1, ge=1, le=10000),
-               page_size: int = Query(24, ge=1, le=100)):
-        return db.search(q, genre, year, min_rating, sort, page, page_size)
+               page_size: int = Query(24, ge=1, le=100),
+               source: Literal["auto", "tmdb", "demo"] = "auto"):
+        return db.search(q, genre, year, min_rating, sort, page, page_size, source)
 
     @app.get("/api/movies/{movie_id}")
     def movie(movie_id: int):

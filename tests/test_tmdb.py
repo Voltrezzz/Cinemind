@@ -25,7 +25,7 @@ class TMDBTests(unittest.TestCase):
                 payload = {"results": [{
                     "id": 123, "title": "Fixture Title", "overview": "Fixture plot",
                     "release_date": "2024-01-01", "vote_average": 8.2,
-                    "vote_count": 99, "poster_path": "/fixture.jpg", "genre_ids": [28, 999]
+                    "vote_count": 99, "poster_path": "/fixture.jpg", "backdrop_path": "/backdrop.jpg", "genre_ids": [28, 999]
                 }], "total_pages": 1}
             return io.BytesIO(json.dumps(payload).encode())
 
@@ -44,6 +44,7 @@ class TMDBTests(unittest.TestCase):
             saved = db.search(q="fixture", genre="Action")["items"]
             self.assertEqual(len(saved), 1)
             self.assertEqual(saved[0]["poster_url"], "https://image.tmdb.org/t/p/w500/fixture.jpg")
+            self.assertEqual(saved[0]["backdrop_url"], "https://image.tmdb.org/t/p/w1280/backdrop.jpg")
             self.assertEqual(saved[0]["release_year"], 2024)
 
     def test_no_token(self):
@@ -63,6 +64,12 @@ class TMDBTests(unittest.TestCase):
         self.assertIsNone(movie.release_year)
         self.assertIsNone(movie.poster_url)
         self.assertEqual(movie.rating, 0)
+
+    def test_untrusted_image_path_is_not_a_url(self):
+        movie = TMDBClient.normalize({"id": 9, "title": "Fixture", "poster_path": "//other.example/a.jpg",
+                                      "backdrop_path": '/bad.jpg"),url(https://other.example/a.jpg)'}, {})
+        self.assertIsNone(movie.poster_url)
+        self.assertIsNone(movie.as_dict()["backdrop_url"])
 
 
 if __name__ == "__main__":

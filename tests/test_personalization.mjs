@@ -38,5 +38,8 @@ test('ranking responds to preferences and excludes known films', () => {
   assert.ok(match.affinity > 0);
   assert.ok(match.score > disliked.items.find(item => item.movie.id === -4).score);
   assert.deepEqual(match.because, ['The Last Signal']);
+  assert.equal(match.evidence[0].direction, 'positive');
+  assert.equal(match.evidence[0].pair.sources[0].movie_id, -1);
+  assert.equal(disliked.items.find(item => item.movie.id === -4).evidence[0].direction, 'negative');
   assert.throws(() => rankPreview(data, {}, 0));
 });

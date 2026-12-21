@@ -1,0 +1,170 @@
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import { client, isDemo } from './client';
+import { AudienceRating, emptyPreference, MovieCard, MovieDialog, Poster } from './components';
+import type { CardResult, CatalogStatus, Filters, Movie, PersonalItem, Preference, Preferences, Profile, Source, View } from './types';
+
+const initialFilters: Filters = { q:'', genre:'', year:'', min_rating:'0', sort:'popular' };
+const errorMessage = (e:unknown) => e instanceof Error ? e.message : 'Something went wrong';
+const viewTitles: Record<View,string> = { discover:'Discover movies', semantic:'Matches by meaning', personal:'Recommended for you', library:'My library' };
+
+function personalReason(item: PersonalItem, personalized: boolean) {
+  if (!personalized) return 'Suggested using catalog rating and popularity.';
+  if (!item.evidence.length) return 'No overlapping preference signals; ranked by rating and popularity.';
+  return item.evidence.map(({pair,direction,rating})=>`${direction==='positive'?'Boosted':'Lowered'} by ${pair.sources[0].title} (${rating===null?'watchlist':`${rating}/5`}): ${[...pair.shared_genres,...pair.shared_terms].slice(0,3).join(', ')}`).join('. ');
+}
+
+function Hero({ movie, source, onOpen }: {movie:Movie | null; source:Source; onOpen:(id:number)=>void}) {
+  if (!movie) return <section className="hero hero-empty"><div className="hero-content"><h1>Find your next film<span>.</span></h1><p>Explore movies by genre, title or the kind of story you love.</p></div></section>;
+  return <section className={`hero ${movie.backdrop_url ? 'with-backdrop' : ''}`} style={movie.backdrop_url ? {backgroundImage:`linear-gradient(90deg,#101116f7 0%,#101116b0 45%,#10111612 100%),linear-gradient(0deg,#101116 0%,transparent 40%),url("${movie.backdrop_url}")`} : undefined}>
+    <div className="hero-content"><div className="hero-label">{source==='demo'?'Featured demo':'From your movie catalog'}</div><h1>{movie.title}</h1><div className="hero-meta">{movie.release_year ?? ''} {movie.genres.length>0 && <> · {movie.genres.join(' · ')}</>}</div><AudienceRating movie={movie}/><p className="hero-overview">{movie.overview || 'Explore the movie and discover related films.'}</p><button className="primary" onClick={()=>onOpen(movie.id)}>Explore film <span aria-hidden="true">↗</span></button></div>
+    {!movie.backdrop_url && <div className="hero-art"><Poster movie={movie}/></div>}
+  </section>;
+}
+
+export default function App() {
+  const [catalog, setCatalog] = useState<CatalogStatus | null>(null);
+  const [catalogError, setCatalogError] = useState('');
+  const [source, setSource] = useState<Source>('tmdb');
+  const [genres, setGenres] = useState<string[]>([]);
+  const [hero, setHero] = useState<Movie|null>(null);
+  const [view, setView] = useState<View>('discover');
+  const [draft, setDraft] = useState<Filters>(initialFilters);
+  const [filters, setFilters] = useState<Filters>(initialFilters);
+  const [semanticDraft, setSemanticDraft] = useState('');
+  const [semanticQuery, setSemanticQuery] = useState({q:'', run:0});
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [results, setResults] = useState<CardResult[]>([]);
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [profile, setProfile] = useState<Profile|null>(null);
+  const [profileReady, setProfileReady] = useState(false);
+  const [preferences, setPreferences] = useState<Preferences>({});
+  const [revision, setRevision] = useState(0);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [selected, setSelected] = useState<number|null>(null);
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
+
+  // The real catalog is always preferred when available. Fictional records are
+  // visible only in an explicitly labeled, selected demo catalog.
+  useEffect(()=>{
+    const controller = new AbortController();
+    setCatalogError('');
+    client.status(controller.signal).then(info=>{
+      if (controller.signal.aborted) return;
+      setCatalog(info); setSource(info.active_source ?? 'tmdb');
+    }).catch(e=>{if (!controller.signal.aborted) setCatalogError(errorMessage(e));});
+    return ()=>controller.abort();
+  },[catalogAttempt]);
+
+  useEffect(()=>{
+    let stopped=false;
+    client.profile().then(async p=>{
+      if (stopped) return;
+      if (p) {
+        const items = await client.library();
+        if(stopped) return;
+        setPreferences(Object.fromEntries(items.map(({movie,rating,watchlisted})=>[movie.id,{rating,watchlisted}])));
+      }
+      setProfile(p);
+    }).catch(e=>{if(!stopped)setAuthError(errorMessage(e));}).finally(()=>{if(!stopped)setProfileReady(true);});
+    return ()=>{stopped=true;};
+  },[]);
+
+  useEffect(()=>{
+    if (!catalog) return;
+    const controller = new AbortController();
+    setGenres([]);setHero(null);
+    client.genres(source,controller.signal).then(items=>{if(!controller.signal.aborted)setGenres(items);}).catch(()=>{});
+    client.movies(source,initialFilters,1,controller.signal).then(data=>{if(!controller.signal.aborted)setHero(data.items[0]??null);}).catch(()=>{});
+    return ()=>controller.abort();
+  },[catalog,source]);
+
+  const profileRevision = (view==='library'||view==='personal') ? revision : 0;
+  useEffect(()=>{
+    if (!catalog) return;
+    const controller=new AbortController();
+    const active=()=>!controller.signal.aborted;
+    setBusy(true);setStatus('Loading…');setResults([]);setTotalPages(0);setTotal(0);
+    async function load(){
+      if(view==='discover') {
+        const data=await client.movies(source,filters,page,controller.signal);
+        if(!active()) return;
+        setResults(data.items.map(movie=>({movie})));setTotal(data.total);setTotalPages(data.total_pages);
+        setStatus(data.items.length?'':!catalog?.counts[source] && source==='tmdb'?'No real movies imported yet. Configure your TMDB token and import movies, then refresh the catalog.':'No movies match your filters.');
+      } else if(view==='semantic') {
+        const items=await client.semantic(source,semanticQuery.q,s=>{if(active())setStatus(s);},controller.signal);
+        if(!active())return;
+        setResults(items);setTotal(items.length);setStatus(items.length?'Ranked by embedding similarity, not probability of enjoyment.':'No movies available for semantic search.');
+      } else if(view==='library') {
+        const items=(await client.library()).filter(item=>item.movie.source===source);
+        if(!active())return;
+        setResults(items.map(({movie,rating,watchlisted})=>({movie,preference:{rating,watchlisted}})));setTotal(items.length);setStatus(items.length?'':'Rate or save a movie to start your library.');
+      } else {
+        const data=await client.personalized(source);
+        if(!active())return;
+        setResults(data.items.map(item=>({movie:item.movie,reason:personalReason(item,data.personalized)})));setTotal(data.items.length);
+        setStatus(!data.items.length?'No unseen films in this catalog.':data.personalized?'Ranked using your ratings, watchlist and movie metadata.':'Popular, highly rated films to get you started.');
+      }
+    }
+    load().catch(e=>{if(active())setStatus(view==='semantic'?`Semantic search unavailable: ${errorMessage(e)}. Regular search still works.`:errorMessage(e));}).finally(()=>{if(active())setBusy(false);});
+    return ()=>controller.abort();
+  },[catalog,source,view,filters,page,semanticQuery,profileRevision]);
+
+  function navigate(next:View) {
+    if((next==='library'||next==='personal')&&!profile){setAuthOpen(true);return;}
+    if(next==='semantic') { document.getElementById('meaning-query')?.focus(); return; }
+    setPage(1);setView(next);
+  }
+  function changeSource(next:Source) {
+    setSource(next);setDraft(initialFilters);setFilters(initialFilters);setPage(1);setView('discover');
+  }
+  function search(e:FormEvent<HTMLFormElement>){e.preventDefault();setFilters({...draft});setPage(1);setView('discover');}
+  function semanticSearch(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!semanticDraft.trim())return;setSemanticQuery(({run})=>({q:semanticDraft.trim(),run:run+1}));setView('semantic');}
+  async function save(id:number,pref:Preference){
+    await client.save(id,pref);
+    setPreferences(current=>{
+      const next={...current};
+      if(pref.rating===null&&!pref.watchlisted)delete next[id];else next[id]=pref;
+      return next;
+    });setRevision(x=>x+1);
+  }
+  async function auth(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();setAuthBusy(true);setAuthError('');
+    const form=e.currentTarget; const data=new FormData(form);
+    const submitter=(e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null;
+    try {
+      const p=await client.auth(submitter?.value==='register'?'register':'login',String(data.get('username')),String(data.get('password')));
+      const items=await client.library();setPreferences(Object.fromEntries(items.map(({movie,rating,watchlisted})=>[movie.id,{rating,watchlisted}])));
+      setProfile(p);setRevision(x=>x+1);form.reset();setAuthOpen(false);
+    }catch(e){setAuthError(errorMessage(e));}finally{setAuthBusy(false);}
+  }
+  async function signOut(){
+    try{await client.signOut();setProfile(null);setPreferences({});setView('discover');setPage(1);setAuthOpen(false);}
+    catch(e){setAuthError(errorMessage(e));}
+  }
+  const catalogLabel=source==='tmdb'?'TMDB catalog':'Fictional demo';
+
+  return <>
+    <header className="topbar"><button className="wordmark" onClick={()=>navigate('discover')} aria-label="Cinemind home">cine<span>mind</span><b>.</b></button>
+      <nav aria-label="Main navigation"><button className={view==='discover'?'active':''} onClick={()=>navigate('discover')}>Discover</button><button className={view==='semantic'?'active':''} onClick={()=>navigate('semantic')}>AI search</button><button className={view==='personal'?'active':''} onClick={()=>navigate('personal')}>For you</button><button className={view==='library'?'active':''} onClick={()=>navigate('library')}>My library</button></nav>
+      <div className="header-actions">{catalog&&<label className="source-select"><span className="sr-only">Catalog source</span><select value={source} onChange={e=>changeSource(e.target.value as Source)} disabled={isDemo}><option value="tmdb" disabled={isDemo}>TMDB · {catalog.counts.tmdb}</option><option value="demo">Demo · {catalog.counts.demo}</option></select></label>}<button className="account-button" onClick={()=>setAuthOpen(a=>!a)} aria-expanded={authOpen} disabled={!profileReady}>{profile?profile.username:'Sign in'}</button></div></header>
+    {authOpen&&<section className="account-panel" aria-label="Account"><h2>{profile?`Your profile`:'Sign in to Cinemind'}</h2>{profile?<><p>{isDemo?'Your preferences stay in this browser. No account is created.':`Signed in as ${profile.username}`}</p>{!isDemo&&<button className="secondary" onClick={signOut}>Sign out</button>}</>:<form onSubmit={auth}><label>Username<input name="username" autoComplete="username" minLength={3} maxLength={32} required/></label><label>Password<input name="password" type="password" autoComplete="current-password" maxLength={128} required/></label><small>New passwords must be at least 12 characters.</small><div className="button-row"><button className="primary" type="submit" value="login" disabled={authBusy}>Sign in</button><button className="secondary" type="submit" value="register" disabled={authBusy}>Create account</button></div></form>}{authError&&<p className="error" role="alert">{authError}</p>}</section>}
+    <main>
+      {catalogError&&<div className="notice" role="alert">Catalog connection failed: {catalogError}. <button className="text-button" onClick={()=>setCatalogAttempt(n=>n+1)}>Retry</button></div>}
+      {!catalog&&!catalogError&&<p className="notice" role="status">Connecting to the catalog…</p>}
+      {catalog&&source==='demo'&&<div className="notice">Fictional demo catalog. No real TMDB movies are displayed. {!isDemo&&<button className="text-button" onClick={()=>changeSource('tmdb')}>Switch to real movies</button>}</div>}
+      {catalog&&source==='tmdb'&&catalog.counts.tmdb===0&&<div className="notice">No TMDB movies imported. Add your API Read Access Token to the private server configuration, import movies, then <button className="text-button" onClick={()=>setCatalogAttempt(n=>n+1)}>refresh catalog</button>. No fake titles are substituted here.</div>}
+      <Hero movie={hero} source={source} onOpen={setSelected}/>
+      <section className="discover-tools" aria-label="Search Cinemind"><form className="meaning-form" onSubmit={semanticSearch}><label htmlFor="meaning-query"><span className="sparkle" aria-hidden="true">✦</span> Search by meaning</label><div className="meaning-row"><input id="meaning-query" maxLength={500} required placeholder="A mind-bending film about a message from the future" value={semanticDraft} onChange={e=>setSemanticDraft(e.target.value)}/><button className="primary" type="submit" disabled={busy&&view==='semantic'}>AI search</button></div><small>{isDemo?'First search downloads an embedding model to your browser.':'Describe the kind of story you want to watch.'}</small></form>
+        <form className="filters" onSubmit={search}><label className="title-search">Title or keyword<input type="search" maxLength={200} placeholder="Search movies" value={draft.q} onChange={e=>setDraft({...draft,q:e.target.value})}/></label><label>Genre<select value={draft.genre} onChange={e=>setDraft({...draft,genre:e.target.value})}><option value="">All genres</option>{genres.map(g=><option key={g}>{g}</option>)}</select></label><label>Year<input type="number" min={1870} max={2200} placeholder="Any" value={draft.year} onChange={e=>setDraft({...draft,year:e.target.value})}/></label><label>Min. rating<select value={draft.min_rating} onChange={e=>setDraft({...draft,min_rating:e.target.value})}>{['0','6','7','8','9'].map(r=><option value={r} key={r}>{r==='0'?'Any':`${r}+`}</option>)}</select></label><label>Sort<select value={draft.sort} onChange={e=>setDraft({...draft,sort:e.target.value as Filters['sort']})}><option value="popular">Most voted</option><option value="rating">Rating</option><option value="newest">Newest</option><option value="title">Title</option></select></label><button className="secondary" type="submit">Explore</button></form></section>
+      <section className="results" aria-labelledby="results-title"><div className="section-heading"><div><p className="catalog-caption">{catalogLabel}</p><h2 id="results-title">{viewTitles[view]}</h2></div><span className="muted">{total} {total===1?'movie':'movies'}</span></div><p className="status" role="status">{status}</p><div className="movie-grid" aria-busy={busy}>{results.map(item=><MovieCard key={item.movie.id} item={item} onOpen={setSelected}/>)}</div>{view==='discover'&&totalPages>1&&<nav className="pagination" aria-label="Movie pages"><button className="secondary" onClick={()=>setPage(p=>p-1)} disabled={page<=1}>Previous</button><span>{page} / {totalPages}</span><button className="secondary" onClick={()=>setPage(p=>p+1)} disabled={page>=totalPages}>Next</button></nav>}</section>
+    </main>
+    <footer><strong>cinemind.</strong><span>{isDemo?'Offline fictional preview.':'This product uses the TMDB API but is not endorsed or certified by TMDB.'}</span><a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">The Movie Database ↗</a></footer>
+    {selected!==null&&<MovieDialog key={selected} id={selected} profile={profile} preference={preferences[selected]??emptyPreference} onSave={save} onOpen={setSelected} onClose={()=>setSelected(null)}/>}
+  </>;
+}

@@ -2,7 +2,7 @@
 
 **A movie discovery and recommendation engine.**
 
-Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. **Phases 1–4 are implemented:** catalog foundation, content recommendations, semantic movie search, and personalization. Retrieval-grounded explanations are planned next.
+Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. **Phases 1-5 are implemented. Phase 6 source is implemented:** React/TypeScript frontend and expanded TMDB integration; dependency installation, build, and live data verification remain pending.
 
 ## Phase 1
 
@@ -39,9 +39,43 @@ See the [Phase 3 technical guide](docs/phase-3.md) for architecture and limitati
 - Rank unseen movies with a hybrid of signed TF-IDF affinity, catalog ratings and popularity, with a cold-start fallback and evidence from liked/saved films.
 - Keep preferences isolated by account; the GitHub Pages preview uses browser-local preferences rather than a real account.
 
-Try opening **The Last Signal**, rating it 5/5, and opening **For you**. Remove a rating by choosing **Not rated**. See the [Phase 4 guide](docs/phase-4.md) for the formula, sessions, and deployment limitations.
+Try opening **The Last Signal**, rating it 5/5, and opening **For you**. Remove a rating with **Clear rating**. See the [Phase 4 guide](docs/phase-4.md) for the formula, sessions, and deployment limitations.
+
+## Phase 5
+
+- Explain similar films with shared genres, plot words, literal synopsis excerpts and source movie IDs.
+- Decompose cosine similarity into genre and plot contributions; display similarity as a readable percentage without implying a probability of enjoyment.
+- Explain personalized ranking using the strongest positive and negative preference signals, with catalog evidence.
+- Update the existing interface with a dark crimson palette, interactive stars and an expanded details view.
+
+See the [Phase 5 guide](docs/phase-5.md). The explanations are deterministic, extractive and retrieval-grounded, not LLM-generated RAG.
 
 ## Run locally
+
+### Phase 6: React frontend with real TMDB movies
+
+1. Sign in to TMDB and request API access at [TMDB API settings](https://www.themoviedb.org/settings/api). Review its terms and provide accurate application/portfolio details. Copy the **API Read Access Token**, not a short API key.
+2. Copy `.env.example` to `.env` if it does not already exist. Set `TMDB_ACCESS_TOKEN` in `.env` locally. The file is ignored by Git. Shell values override `.env` values. Never put your token in a frontend environment variable or public repository.
+3. From the project root, import real movies (this command uses the standard library, so no web server dependencies are needed):
+
+```powershell
+uv run --no-project python -m cinemind import-tmdb --pages 10
+```
+
+4. Install and build the new frontend in a terminal with npm registry access, then start the application:
+
+```powershell
+npm --prefix frontend install
+npm --prefix frontend run build
+uv sync --extra test
+uv run uvicorn cinemind.api:app --reload
+```
+
+Open **http://127.0.0.1:8000/**. FastAPI serves the React build when present, otherwise the working Phase 5 interface. Real TMDB records take priority over demo records; the React UI offers a distinct catalog selector. The importer does not need to be rerun on every search. Use `--query "Interstellar" --pages 1` to import particular titles.
+
+For frontend development, keep the Python API running and use `npm --prefix frontend run dev` for the Vite server. For a browser-only Phase 6 demo (fictional fixtures, no Python server), run `npm --prefix frontend run dev:demo`. `npm --prefix frontend run build:demo` builds a separate `frontend/dist-demo` output, not a production backend. That output is not automatically deployed to Pages.
+
+The new source has been implemented but the current restricted execution environment denied npm registry requests and had no cached dependencies, so its React build/typecheck and in-browser validation are still pending. The existing Phase 5 Pages preview stays independently runnable. See [the Phase 6 guide](docs/phase-6.md).
 
 ### Hosted preview (GitHub Pages)
 
@@ -170,7 +204,9 @@ Browser   <--  FastAPI REST endpoints  <------------+
 | cinemind/semantic_evaluation.py | Semantic versus lexical query evaluation |
 | cinemind/profiles.py | Account, revoked/expiring session and preference persistence |
 | cinemind/personalization.py | Signed user affinity, popularity and quality blend |
-| web/ | Phase 1 browse/search interface |
+| cinemind/explanations.py | Literal synopsis evidence and similarity contribution breakdown |
+| web/ | Working legacy browse/search interface and reusable browser demo adapters |
+| frontend/ | Phase 6 React/TypeScript frontend source and build configuration |
 | tests/ | Database, mocked provider and API tests |
 
 ## Tests
@@ -193,8 +229,8 @@ uv run python -m cinemind.evaluation
 2. Content-based TF-IDF and cosine similarity recommendation engine with evaluation (implemented; real-data evaluation pending)
 3. Semantic search with embeddings and vector retrieval (implemented; real-data evaluation pending)
 4. Personalization, accounts and hybrid ranking (implemented; HTTP and real-data evaluation pending)
-5. Retrieval-grounded recommendation explanations
-6. Full React + TypeScript cinematic frontend
+5. Retrieval-grounded recommendation explanations (implemented; real-data evaluation pending)
+6. Full React + TypeScript cinematic frontend and expanded TMDB integration (source implemented; build and live import pending)
 7. Backend optimization, security and reliability
 8. Deployment, CI/CD and architecture documentation
 

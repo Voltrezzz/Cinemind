@@ -4,6 +4,7 @@ Only fictional fixture data is allowed in this export. It never opens a
 database, reads environment variables, or makes a TMDB request.
 """
 from pathlib import Path
+from hashlib import sha256
 import json
 import shutil
 
@@ -24,14 +25,22 @@ def export_preview(root: Path) -> None:
             str(movie.id): model.rank(movie.id, 50) for movie in DEMO_MOVIES
         },
     }
-    (assets / "catalog.json").write_text(
-        json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
-    )
+    catalog_text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    (assets / "catalog.json").write_text(catalog_text, encoding="utf-8", newline="\n")
+    # Bust browser caches when a new Pages build changes code or catalog data.
+    fingerprint = sha256(catalog_text.encode("utf-8"))
+    for filename in ("index.html", "app.js", "style.css", "preview.mjs", "semantic.mjs"):
+        fingerprint.update((root / "web" / filename).read_bytes())
+    version = fingerprint.hexdigest()[:12]
     for filename in ("app.js", "style.css", "preview.mjs", "semantic.mjs"):
         shutil.copyfile(root / "web" / filename, assets / filename)
+    app = (assets / "app.js").read_text(encoding="utf-8")
+    for filename in ("preview.mjs", "semantic.mjs", "catalog.json"):
+        app = app.replace(f'./{filename}"', f'./{filename}?v={version}"')
+    (assets / "app.js").write_text(app, encoding="utf-8", newline="\n")
     html = (root / "web" / "index.html").read_text(encoding="utf-8")
-    html = (html.replace('href="/static/', 'href="./static/')
-            .replace('src="/static/', 'src="./static/')
+    html = (html.replace('href="/static/style.css"', f'href="./static/style.css?v={version}"')
+            .replace('src="/static/app.js"', f'src="./static/app.js?v={version}"')
             .replace("<body>", '<body data-catalog="demo">')
             .replace('class="brand" href="/"', 'class="brand" href="./"')
             .replace('<a class="docs" href="/docs">API docs ↗</a>',

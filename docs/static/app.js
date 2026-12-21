@@ -1,5 +1,5 @@
-import { previewRequest } from "./preview.mjs";
-import { createBrowserSearch } from "./semantic.mjs";
+import { previewRequest } from "./preview.mjs?v=d6b6e1362b6d";
+import { createBrowserSearch } from "./semantic.mjs?v=d6b6e1362b6d";
 
 const form = document.querySelector("#filters");
 const semanticForm = document.querySelector("#semantic-search");
@@ -32,7 +32,7 @@ function element(tag, text, className) {
 
 function getPreviewData() {
     if (!previewData) {
-      previewData = fetch(new URL("./catalog.json", import.meta.url))
+      previewData = fetch(new URL("./catalog.json?v=d6b6e1362b6d", import.meta.url))
         .then(response => {
           if (!response.ok) throw new Error("Demo data unavailable");
           return response.json();

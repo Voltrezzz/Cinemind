@@ -1,0 +1,151 @@
+"""Persistence and catalog queries; SQLite locally, PostgreSQL optionally."""
+from contextlib import contextmanager
+from pathlib import Path
+import sqlite3
+
+from .models import Movie
+
+
+SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS movies (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        overview TEXT NOT NULL,
+        release_year INTEGER,
+        rating REAL NOT NULL CHECK (rating >= 0 AND rating <= 10),
+        vote_count INTEGER NOT NULL CHECK (vote_count >= 0),
+        poster_path TEXT,
+        source TEXT NOT NULL CHECK (source IN ('tmdb', 'demo'))
+    )""",
+    """CREATE TABLE IF NOT EXISTS movie_genres (
+        movie_id INTEGER NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
+        genre TEXT NOT NULL,
+        PRIMARY KEY (movie_id, genre)
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_movies_year ON movies(release_year)",
+    "CREATE INDEX IF NOT EXISTS idx_movies_rating ON movies(rating)",
+    "CREATE INDEX IF NOT EXISTS idx_genres ON movie_genres(genre)",
+)
+
+SORTS = {
+    "popular": "m.vote_count DESC, m.id ASC",
+    "rating": "m.rating DESC, m.vote_count DESC, m.id ASC",
+    "newest": "CASE WHEN m.release_year IS NULL THEN 1 ELSE 0 END, m.release_year DESC, m.id ASC",
+    "title": "LOWER(m.title) ASC, m.id ASC",
+}
+
+
+class Catalog:
+    def __init__(self, database_url: str):
+        self.url = database_url
+        self.postgres = self.url.startswith(("postgres://", "postgresql://"))
+        if not self.postgres and not self.url.startswith("sqlite:///"):
+            raise ValueError("DATABASE_URL must be sqlite:///path or postgresql://...")
+
+    @contextmanager
+    def connection(self):
+        if self.postgres:
+            import psycopg
+            conn = psycopg.connect(self.url)
+        else:
+            path = Path(self.url.removeprefix("sqlite:///"))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            conn = sqlite3.connect(path)
+            conn.execute("PRAGMA foreign_keys = ON")
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def execute(self, conn, sql, params=()):
+        # All SQL is controlled by this module; user values are bound parameters.
+        if self.postgres:
+            sql = sql.replace("?", "%s")
+        return conn.execute(sql, params)
+
+    def init(self):
+        with self.connection() as conn:
+            for statement in SCHEMA:
+                self.execute(conn, statement)
+
+    def upsert(self, movies: list[Movie]) -> int:
+        with self.connection() as conn:
+            for movie in movies:
+                self.execute(conn, """
+                    INSERT INTO movies(id, title, overview, release_year, rating,
+                                       vote_count, poster_path, source)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        title=excluded.title, overview=excluded.overview,
+                        release_year=excluded.release_year, rating=excluded.rating,
+                        vote_count=excluded.vote_count, poster_path=excluded.poster_path,
+                        source=excluded.source
+                    """, (movie.id, movie.title, movie.overview, movie.release_year,
+                          movie.rating, movie.vote_count, movie.poster_path, movie.source))
+                self.execute(conn, "DELETE FROM movie_genres WHERE movie_id=?", (movie.id,))
+                for genre in sorted(set(movie.genres)):
+                    self.execute(conn, "INSERT INTO movie_genres(movie_id, genre) VALUES (?, ?)",
+                                 (movie.id, genre))
+        return len(movies)
+
+    def _movie(self, row, genres) -> Movie:
+        return Movie(*row[:7], tuple(genres), row[7])
+
+    def _attach_genres(self, conn, rows) -> list[Movie]:
+        if not rows:
+            return []
+        ids = [row[0] for row in rows]
+        placeholders = ",".join("?" for _ in ids)
+        genre_rows = self.execute(conn,
+            f"SELECT movie_id, genre FROM movie_genres WHERE movie_id IN ({placeholders}) ORDER BY genre",
+            ids).fetchall()
+        groups = {movie_id: [] for movie_id in ids}
+        for movie_id, genre in genre_rows:
+            groups[movie_id].append(genre)
+        return [self._movie(row, groups[row[0]]) for row in rows]
+
+    def get(self, movie_id: int) -> Movie | None:
+        with self.connection() as conn:
+            rows = self.execute(conn, "SELECT * FROM movies WHERE id=?", (movie_id,)).fetchall()
+            movies = self._attach_genres(conn, rows)
+            return movies[0] if movies else None
+
+    def genres(self) -> list[str]:
+        with self.connection() as conn:
+            return [row[0] for row in self.execute(
+                conn, "SELECT DISTINCT genre FROM movie_genres ORDER BY genre").fetchall()]
+
+    def search(self, q="", genre="", year=None, min_rating=0.0, sort="popular",
+               page=1, page_size=24) -> dict:
+        if sort not in SORTS:
+            raise ValueError("Invalid sort order")
+        if not 1 <= page <= 10000 or not 1 <= page_size <= 100:
+            raise ValueError("Page or page size out of range")
+        if not 0 <= min_rating <= 10 or (year is not None and not 1870 <= year <= 2200):
+            raise ValueError("Year or rating out of range")
+        clauses, params = ["m.rating >= ?"], [min_rating]
+        if q.strip():
+            term = q.strip().lower().replace("!", "!!").replace("%", "!%").replace("_", "!_")
+            clauses.append("(LOWER(m.title) LIKE ? ESCAPE '!' OR LOWER(m.overview) LIKE ? ESCAPE '!')")
+            params.extend([f"%{term}%"] * 2)
+        if genre:
+            clauses.append("EXISTS (SELECT 1 FROM movie_genres g WHERE g.movie_id=m.id AND g.genre=?)")
+            params.append(genre)
+        if year is not None:
+            clauses.append("m.release_year=?")
+            params.append(year)
+        where = " AND ".join(clauses)
+        with self.connection() as conn:
+            count = self.execute(conn, f"SELECT COUNT(*) FROM movies m WHERE {where}", params).fetchone()[0]
+            rows = self.execute(conn,
+                f"""SELECT m.* FROM movies m WHERE {where}
+                ORDER BY {SORTS[sort]} LIMIT ? OFFSET ?""",
+                [*params, page_size, (page - 1) * page_size]).fetchall()
+            movies = self._attach_genres(conn, rows)
+        return {"items": [m.as_dict() for m in movies], "total": count,
+                "page": page, "page_size": page_size,
+                "total_pages": (count + page_size - 1) // page_size}

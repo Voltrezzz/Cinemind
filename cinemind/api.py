@@ -10,17 +10,19 @@ from fastapi.staticfiles import StaticFiles
 from .catalog import Catalog
 from .config import Settings
 from .recommendation import METHOD, Recommender
+from .semantic import MODEL_ID, SEMANTIC_METHOD, SemanticSearch, SemanticUnavailable
 
 
-def create_app(catalog: Catalog | None = None) -> FastAPI:
+def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None = None) -> FastAPI:
     db = catalog or Catalog(Settings.from_env().database_url)
+    semantic_search = semantic or SemanticSearch()
 
     @asynccontextmanager
     async def lifespan(app):
         db.init()
         yield
 
-    app = FastAPI(title="Cinemind Catalog API", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Cinemind Catalog API", version="0.3.0", lifespan=lifespan)
     static = Path(__file__).resolve().parents[1] / "web"
     app.mount("/static", StaticFiles(directory=static), name="static")
 
@@ -64,6 +66,21 @@ def create_app(catalog: Catalog | None = None) -> FastAPI:
         model = Recommender(movies)
         return {"movie_id": movie_id, "method": METHOD,
                 "catalog_size": len(movies), "items": model.rank(movie_id, limit)}
+
+    @app.get("/api/semantic-search")
+    def search_by_meaning(q: str = Query(..., min_length=1, max_length=500),
+                          limit: int = Query(10, ge=1, le=50),
+                          source: Literal["auto", "tmdb", "demo"] = "auto"):
+        if not q.strip():
+            raise HTTPException(422, "Search description cannot be blank")
+        movies = db.semantic_movies(source)
+        try:
+            matches = semantic_search.search(movies, q, limit)
+        except SemanticUnavailable as exc:
+            raise HTTPException(503, str(exc)) from None
+        return {"query": q.strip(), "method": SEMANTIC_METHOD, "model": MODEL_ID,
+                "catalog_size": len(movies), "source": movies[0].source if movies else source,
+                "items": matches}
 
     return app
 

@@ -1,6 +1,10 @@
 import { previewRequest } from "./preview.mjs";
+import { createBrowserSearch } from "./semantic.mjs";
 
 const form = document.querySelector("#filters");
+const semanticForm = document.querySelector("#semantic-search");
+const semanticInput = document.querySelector("#semantic-query");
+const heading = document.querySelector("#catalog-title");
 const grid = document.querySelector("#movies");
 const status = document.querySelector("#status");
 const count = document.querySelector("#count");
@@ -14,6 +18,10 @@ let totalPages = 0;
 let catalogRequest;
 let detailRequest;
 let previewData;
+const browserSearch = createBrowserSearch();
+const isDemo = document.body.dataset.catalog === "demo";
+if (isDemo) document.querySelector("#semantic-hint").textContent =
+  "First search downloads a model; inference runs in your browser on fictional movies.";
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -22,8 +30,7 @@ function element(tag, text, className) {
   return node;
 }
 
-async function json(path, signal) {
-  if (document.body.dataset.catalog === "demo") {
+function getPreviewData() {
     if (!previewData) {
       previewData = fetch(new URL("./catalog.json", import.meta.url))
         .then(response => {
@@ -32,7 +39,12 @@ async function json(path, signal) {
         })
         .catch(error => { previewData = undefined; throw error; });
     }
-    const data = await previewData;
+    return previewData;
+}
+
+async function json(path, signal) {
+  if (isDemo) {
+    const data = await getPreviewData();
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     return previewRequest(data, path);
   }
@@ -61,13 +73,15 @@ function poster(movie) {
   return img;
 }
 
-function card(movie) {
+function card(movie, similarity) {
   const button = element("button", null, "card");
   button.type = "button";
   button.setAttribute("aria-label", "View " + movie.title);
   const body = element("div", null, "card-body");
   body.append(element("div", movie.title, "card-title"), meta(movie),
     element("div", movie.genres.join(" · "), "tags"));
+  if (typeof similarity === "number") body.append(
+    element("div", "Similarity " + similarity.toFixed(3), "semantic-score"));
   button.append(poster(movie), body);
   button.addEventListener("click", () => showMovie(movie.id));
   return button;
@@ -123,6 +137,7 @@ async function showMovie(id) {
 async function loadMovies(page = 1) {
   catalogRequest?.abort();
   const request = catalogRequest = new AbortController();
+  heading.textContent = "Discover movies";
   const params = new URLSearchParams();
   for (const [key, value] of new FormData(form)) if (value.trim()) params.set(key, value);
   params.set("page", String(page));
@@ -155,6 +170,50 @@ async function loadMovies(page = 1) {
   }
 }
 
+async function loadSemantic() {
+  const query = semanticInput.value.trim();
+  const submit = semanticForm.querySelector("button");
+  if (!query || submit.disabled) return;
+  submit.disabled = true;
+  catalogRequest?.abort();
+  const request = catalogRequest = new AbortController();
+  heading.textContent = "Matches by meaning";
+  grid.replaceChildren();
+  count.textContent = "";
+  pagination.hidden = true;
+  grid.setAttribute("aria-busy", "true");
+  status.textContent = "Searching by meaning…";
+  try {
+    let items;
+    if (isDemo) {
+      const data = await getPreviewData();
+      items = await browserSearch(data.movies, query, 6, message => {
+        if (!request.signal.aborted) status.textContent = message;
+      });
+    } else {
+      const params = new URLSearchParams({q: query, limit: "12"});
+      const result = await json("/api/semantic-search?" + params, request.signal);
+      items = result.items;
+    }
+    if (request.signal.aborted) return;
+    grid.replaceChildren(...items.map(item => card(item.movie, item.similarity)));
+    count.textContent = items.length + (items.length === 1 ? " match" : " matches");
+    status.textContent = items.length
+      ? "Ranked by embedding similarity. Scores are not a probability you will like the movie."
+      : "The selected catalog has no movies yet.";
+  } catch (error) {
+    if (!request.signal.aborted) {
+      status.textContent = isDemo
+        ? "The browser model could not load. Check your internet connection and try AI search again. Regular search is still available."
+        : "Semantic search is unavailable. Install the semantic extra and download the model, then retry.";
+    }
+  } finally {
+    submit.disabled = false;
+    if (!request.signal.aborted) grid.setAttribute("aria-busy", "false");
+  }
+}
+
+semanticForm.addEventListener("submit", event => { event.preventDefault(); loadSemantic(); });
 form.addEventListener("submit", event => { event.preventDefault(); loadMovies(); });
 prev.addEventListener("click", () => { if (currentPage > 1) loadMovies(currentPage - 1); });
 next.addEventListener("click", () => { if (currentPage < totalPages) loadMovies(currentPage + 1); });

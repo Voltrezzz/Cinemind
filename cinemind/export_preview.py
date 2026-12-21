@@ -27,7 +27,7 @@ def export_preview(root: Path) -> None:
     (assets / "catalog.json").write_text(
         json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
-    for filename in ("app.js", "style.css", "preview.mjs"):
+    for filename in ("app.js", "style.css", "preview.mjs", "semantic.mjs"):
         shutil.copyfile(root / "web" / filename, assets / filename)
     html = (root / "web" / "index.html").read_text(encoding="utf-8")
     html = (html.replace('href="/static/', 'href="./static/')
@@ -39,8 +39,8 @@ def export_preview(root: Path) -> None:
             .replace("MOVIE CATALOG", "DEMO CATALOG")
             .replace("Explore the imported catalog by title, genre, year and rating.",
                      "Explore six fictional movies and discover related films using Cinemind’s TF-IDF recommendations.")
-            .replace('<span>Cinemind · Phase 2</span>',
-                     '<span>Cinemind · Phase 2 preview</span>')
+            .replace('<span>Cinemind · Phase 3</span>',
+                     '<span>Cinemind · Phase 3 preview</span>')
             .replace("This product uses the TMDB API but is not endorsed or certified by TMDB.",
                      "Fictional sample data · Recommendations calculated in Python at export time."))
     (docs / "index.html").write_text(html, encoding="utf-8", newline="\n")

@@ -2,7 +2,7 @@
 
 **A movie discovery and recommendation engine.**
 
-Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. This repository contains **Phase 1 — Catalog Foundation** and **Phase 2 — Content-Based Recommendations**. Semantic embeddings, personalization, and RAG are planned for later milestones.
+Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. This repository contains **Phase 1 — Catalog Foundation**, **Phase 2 — Content-Based Recommendations**, and **Phase 3 — Semantic Movie Search**. Personalization and RAG are planned for later milestones.
 
 ## Phase 1
 
@@ -22,17 +22,27 @@ Cinemind is a portfolio project that develops from a searchable movie catalog in
 
 Select a movie in the catalog interface to see its recommendations. Learn the algorithm and its limitations in [the Phase 2 technical guide](docs/phase-2.md).
 
+## Phase 3
+
+- Use the pretrained MiniLM sentence embedding model to retrieve movies by a natural-language description.
+- Index normalized catalog vectors with FAISS IndexFlatIP; cache and refresh the index when movie metadata changes.
+- Add a separate semantic search API, similarity scores, and an AI search interface.
+- On GitHub Pages, run a quantized ONNX version of the model locally in the browser.
+- Compare semantic retrieval against a lexical-overlap baseline with a reproducible evaluation script.
+
+See the [Phase 3 technical guide](docs/phase-3.md) for architecture and limitations.
+
 ## Run locally
 
 ### Hosted preview (GitHub Pages)
 
-The [Cinemind preview](https://voltrezzz.github.io/Cinemind/) uses the six fictional demo records and recommendations precomputed by the same Python TF-IDF engine. The browser supports search, sorting, filters and movie details without a backend. It does not fetch live TMDB data or run Python on GitHub Pages.
+The [Cinemind preview](https://voltrezzz.github.io/Cinemind/) uses six fictional demo records and recommendations precomputed by the same Python TF-IDF engine. It also has browser-based semantic search, which downloads a public model and performs inference locally. Search queries are not sent to a text-generation API. The preview does not fetch live TMDB data or run Python on GitHub Pages.
 
 Regenerate the static site from the project root:
 
 ```powershell
 uv run python -m cinemind.export_preview
-node --test tests/test_preview.mjs
+node --test tests/test_preview.mjs tests/test_semantic.mjs
 ```
 
 Publish the `main` branch's `/docs` folder in GitHub Pages settings. To view the same output locally, run `uv run python -m http.server 8001 --directory docs --bind 127.0.0.1` and open http://127.0.0.1:8001/.
@@ -48,6 +58,24 @@ uv run uvicorn cinemind.api:app --reload
 ```
 
 Open **http://127.0.0.1:8000/** to browse the fictional demo catalog or **http://127.0.0.1:8000/docs** to explore the API.
+
+### Enable Python semantic search
+
+Use Python 3.12 with the optional ML dependencies for best native-wheel compatibility. First search downloads the embedding model; subsequent searches reuse it and a cached catalog index.
+
+```powershell
+uv sync --python 3.12 --extra semantic --extra test
+uv run python -m cinemind seed-demo
+uv run uvicorn cinemind.api:app --reload
+```
+
+Enter a description in **Search by meaning**, or call `/api/semantic-search?q=a+film+about+time+travel&limit=5`. If the optional dependencies or model are unavailable, the API returns a 503 and regular catalog search stays usable.
+
+To run the learned-model evaluation, after installing the semantic extra:
+
+```powershell
+uv run --extra semantic python -m cinemind.semantic_evaluation
+```
 
 Alternatively, with an installed Python:
 
@@ -99,6 +127,7 @@ The PostgreSQL database is persisted in a Docker volume and its port is bound on
 | GET | /api/movies | Search, filter and paginate |
 | GET | /api/movies/{id} | Display one movie |
 | GET | /api/movies/{id}/recommendations?limit=10 | Similar movies with cosine scores and feature evidence |
+| GET | /api/semantic-search?q=description&limit=10 | Natural-language search with dense embedding similarity |
 
 `/api/movies?q=signal&genre=Thriller&min_rating=8&sort=rating&page=1&page_size=12`
 
@@ -121,6 +150,8 @@ Browser   <--  FastAPI REST endpoints  <------------+
 | cinemind/demo.py | Clearly labeled fictional fixtures |
 | cinemind/recommendation.py | Tokenization, sparse TF-IDF, exact cosine ranking |
 | cinemind/evaluation.py | Precision, recall, MRR and baseline benchmark |
+| cinemind/semantic.py | MiniLM encoder, FAISS vector index, cached semantic retrieval |
+| cinemind/semantic_evaluation.py | Semantic versus lexical query evaluation |
 | web/ | Phase 1 browse/search interface |
 | tests/ | Database, mocked provider and API tests |
 
@@ -142,7 +173,7 @@ uv run python -m cinemind.evaluation
 
 1. Catalog foundation (this milestone)
 2. Content-based TF-IDF and cosine similarity recommendation engine with evaluation (implemented; real-data evaluation pending)
-3. Semantic search with embeddings and vector retrieval
+3. Semantic search with embeddings and vector retrieval (implemented; real-data evaluation pending)
 4. Personalization, accounts and hybrid ranking
 5. Retrieval-grounded recommendation explanations
 6. Full React + TypeScript cinematic frontend

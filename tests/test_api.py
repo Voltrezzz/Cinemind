@@ -36,3 +36,20 @@ class APITests(unittest.TestCase):
                 self.assertNotIn(-1, [r["movie"]["id"] for r in recs.json()["items"]])
                 self.assertEqual(client.get("/api/movies/999/recommendations").status_code, 404)
                 self.assertEqual(client.get("/api/movies/-1/recommendations?limit=51").status_code, 422)
+
+    def test_semantic_routes_with_injected_encoder(self):
+        from fastapi.testclient import TestClient
+        from cinemind.api import create_app
+        from cinemind.semantic import SemanticSearch, ExactIndex
+        from test_semantic import FakeEncoder
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Catalog("sqlite:///" + str(Path(tmp) / "semantic-api.db"))
+            db.init()
+            db.upsert(DEMO_MOVIES)
+            with TestClient(create_app(db, SemanticSearch(FakeEncoder, ExactIndex))) as client:
+                result = client.get("/api/semantic-search", params={"q": "time travel", "limit": 2})
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.json()["items"][0]["movie"]["id"], -1)
+                self.assertEqual(client.get("/api/semantic-search?q=%20").status_code, 422)
+                self.assertEqual(client.get("/api/semantic-search?q=film&source=tmdb").json()["items"], [])

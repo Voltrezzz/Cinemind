@@ -43,8 +43,21 @@ The standard-library implementation makes the math transparent and avoids uninst
 - [x] Add a reproducible export containing only fictional data and precomputed Python recommendations.
 - [x] Support the existing catalog UI in static mode using a local request adapter.
 - [x] Pass 19 Python core tests and 4 JavaScript preview tests.
+- [x] Publish Phase 2 preview via GitHub Pages and verify search/recommendations in the live browser.
 - [ ] Deploy and test the complete FastAPI/TMDB service separately; Pages hosts static files only.
+
+## Phase 3: Semantic AI search
+
+- [x] Add pretrained sentence embedding adapter and FAISS exact vector index.
+- [x] Fit separate demo/TMDB catalogs and invalidate cached indexes on metadata changes.
+- [x] Add semantic search endpoint, AI search UI, and browser-side embedding implementation.
+- [x] Implement repeatable semantic-versus-lexical evaluation command.
+- [x] Pass 25 Python core tests and 7 JavaScript tests, including deterministic mock encoders.
+- [ ] Run real Python MiniLM/FAISS inference and benchmark with optional packages installed.
+- [ ] Evaluate retrieval on an independently labeled real movie corpus.
+
+The local environment still lacks FastAPI, Sentence Transformers and FAISS. Tests verify the algorithmic plumbing with injected encoders; they do not validate trained-model accuracy. The public preview uses a quantized browser model and does not require the Python server.
 
 ### Next phase
 
-After importing a real catalog and verifying the stack, Phase 3 will add semantic embeddings and vector retrieval for intent-based natural-language discovery, and compare lexical versus semantic retrieval.
+Phase 4 will introduce authenticated user profiles, watchlists, rating history, and a hybrid personalized ranker. Complete live TMDB ingestion and real-model evaluation before making production-quality claims.

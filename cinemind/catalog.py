@@ -121,14 +121,27 @@ class Catalog:
 
     def recommendation_movies(self, movie_id: int) -> list[Movie]:
         """Load a single-source catalog in one query, including all genres."""
+        return self._movie_snapshot("m.source = (SELECT source FROM movies WHERE id = ?)", (movie_id,))
+
+    def semantic_movies(self, source: str = "auto") -> list[Movie]:
+        """Prefer real TMDB movies in automatic mode; never mix with fixtures."""
+        if source == "auto":
+            return self._movie_snapshot(
+                "m.source = CASE WHEN EXISTS (SELECT 1 FROM movies WHERE source = 'tmdb') "
+                "THEN 'tmdb' ELSE 'demo' END", ())
+        if source not in {"tmdb", "demo"}:
+            raise ValueError("Invalid catalog source")
+        return self._movie_snapshot("m.source = ?", (source,))
+
+    def _movie_snapshot(self, condition, params) -> list[Movie]:
         with self.connection() as conn:
-            rows = self.execute(conn, """
+            rows = self.execute(conn, f"""
                 SELECT m.id, m.title, m.overview, m.release_year, m.rating,
                        m.vote_count, m.poster_path, m.source, g.genre
                 FROM movies m LEFT JOIN movie_genres g ON m.id = g.movie_id
-                WHERE m.source = (SELECT source FROM movies WHERE id = ?)
+                WHERE {condition}
                 ORDER BY m.id, g.genre
-            """, (movie_id,)).fetchall()
+            """, params).fetchall()
         records = {}
         genres = {}
         for row in rows:

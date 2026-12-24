@@ -27,6 +27,7 @@ export interface Evidence {
   genre_contribution: number; plot_contribution: number; sources: Excerpt[];
 }
 export interface SimilarItem { movie: Movie; similarity: number; shared_genres: string[]; shared_terms: string[]; explanation: Evidence }
+export interface AudienceItem { movie: Movie; score: number; co_likes: number }
 export interface SemanticItem { movie: Movie; similarity: number }
 export interface PreferenceEvidence extends Preference { direction: 'positive' | 'negative'; pair: Evidence }
 export interface PersonalItem { movie: Movie; score: number; affinity: number; prior: number; because: string[]; evidence: PreferenceEvidence[] }

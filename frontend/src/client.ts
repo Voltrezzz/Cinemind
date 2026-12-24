@@ -1,7 +1,8 @@
 import { previewRequest } from '../../web/preview.mjs';
 import { createBrowserSearch } from '../../web/semantic.mjs';
 import { rankPreview, readPreferences, savePreference } from '../../web/personalization.mjs';
-import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, Profile, LibraryItem, Preference, Preferences, PersonalResult } from './types';
+import { audienceMatches } from '../../web/collaborative.mjs';
+import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem } from './types';
 
 // Static catalog modes run in the browser; the normal build uses FastAPI.
 export const isDemo = import.meta.env.MODE === 'demo';
@@ -65,6 +66,12 @@ export const client = {
   movie(id: number, signal?: AbortSignal): Promise<Movie> { return request(`/api/movies/${id}`, signal); },
   async similar(id: number, signal?: AbortSignal): Promise<SimilarItem[]> {
     return (await request<{items: SimilarItem[]}>(`/api/movies/${id}/recommendations?limit=8`, signal)).items;
+  },
+  async audience(id: number, signal?: AbortSignal): Promise<AudienceItem[]> {
+    if (!isCatalog) return [];
+    const data = await staticData();
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    return audienceMatches(data, id) as unknown as AudienceItem[];
   },
   async semantic(source: Source, q: string, onProgress: (s: string) => void, signal?: AbortSignal): Promise<SemanticItem[]> {
     if (isStatic) return searchLocal((await staticData()).movies, q, 12, onProgress);

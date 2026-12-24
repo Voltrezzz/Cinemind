@@ -15,6 +15,17 @@ def main(url):
     assert all(m["id"] > 0 and m["source"] == "tmdb" for m in data["movies"])
     assert len(data["vectors"]) == len(data["movies"])
     assert any(m["poster_url"] for m in data["movies"])
+    model = data["collaborative"]
+    catalog_ids = {m["id"] for m in data["movies"]}
+    assert model["method"] == "item-colike-cosine-v1" and model["covered_movies"] > 0
+    assert model["covered_movies"] == len(model["neighbors"]) <= model["mapped_movies"] <= len(catalog_ids)
+    for seed, items in model["neighbors"].items():
+        assert int(seed) in catalog_ids and 0 < len(items) <= 12
+        assert all(item["movie_id"] in catalog_ids and item["movie_id"] != int(seed) and
+                   item["co_likes"] >= 5 and 0 < item["score"] <= 1 for item in items)
+        assert len({item["movie_id"] for item in items}) == len(items)
+    with urlopen(urljoin(url, "movielens-license.txt"),timeout=10) as response:
+        assert b"Usage License" in response.read()
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
@@ -48,6 +59,17 @@ def main(url):
         page.get_by_role("button", name="Discover", exact=True).click()
         expect(page.locator(".movie-card")).to_have_count(24)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Mobile width overflow"
+        initial = sorted(data["movies"], key=lambda m: (-m["vote_count"], m["id"]))[:24]
+        seed_index = next(i for i, movie in enumerate(initial) if str(movie["id"]) in model["neighbors"])
+        page.locator(".movie-card").nth(seed_index).click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog.get_by_role("heading", name="Often liked together")).to_be_visible()
+        audience = dialog.get_by_role("button", name="Audience match:", exact=False)
+        expect(audience).to_have_count(min(6, len(model["neighbors"][str(initial[seed_index]["id"])])))
+        expect(dialog.get_by_text("Dataset license")).to_be_visible()
+        target_id = model["neighbors"][str(initial[seed_index]["id"])][0]["movie_id"]
+        audience.first.click()
+        expect(page.get_by_role("dialog").locator("#movie-title")).to_have_text(next(m["title"] for m in data["movies"] if m["id"] == target_id))
         assert not errors, errors
         assert not api_calls, "Static catalog unexpectedly called a private API"
         browser.close()

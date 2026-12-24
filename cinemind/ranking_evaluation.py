@@ -16,6 +16,8 @@ from math import log2
 from pathlib import Path
 from typing import Callable
 
+from .collaborative import ItemCollaborative, MIN_SUPPORT, SHRINKAGE
+
 
 @dataclass(frozen=True)
 class Rating:
@@ -207,17 +209,20 @@ def benchmark(dataset: Dataset, k: int = 10) -> dict:
     for name, history, labels in [('validation', split.train, split.validation),
                                   ('test', split.train + split.validation, split.test)]:
         fold = make_fold(history, labels)
+        collaborative = ItemCollaborative(history, fold.candidates)
         results[name] = {'history_ratings': len(history), 'heldout_ratings': len(labels),
                          'candidate_movies': len(fold.candidates), 'heldout_users': fold.heldout_users,
                          'evaluated_users': len(fold.cases), 'heldout_positives': fold.heldout_positives,
                          'eligible_positives': fold.eligible_positives,
                          'models': {'popularity': evaluate_ranker(fold, popularity_ranker(history, fold.candidates), k),
                                     'genre_affinity': evaluate_ranker(fold, genre_ranker(history, fold.candidates,
-                                                                                         dataset.genres), k)}}
+                                                                                         dataset.genres), k),
+                                    'item_collaborative': evaluate_ranker(fold, collaborative.rank, k)}}
     return {'protocol': 'global-temporal-v1', 'dataset': 'ml-latest-small development snapshot',
             'file_sha256': dataset.hashes, 'ratings': len(dataset.ratings), 'movies': len(dataset.genres),
             'movies_with_tmdb_link': len(dataset.tmdb_ids), 'users': len({r.user for r in dataset.ratings}),
             'k': k, 'positive_rating_at_least': 4.0, 'minimum_history_ratings': 5,
+            'collaborative_parameters': {'minimum_pair_support': MIN_SUPPORT, 'shrinkage': SHRINKAGE},
             'validation_start_utc': datetime.fromtimestamp(split.validation_start, timezone.utc).isoformat(),
             'test_start_utc': datetime.fromtimestamp(split.test_start, timezone.utc).isoformat(),
             'folds': results}

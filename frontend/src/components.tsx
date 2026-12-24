@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { client } from './client';
-import type { CardResult, Evidence, Movie, Preference, Profile, SimilarItem } from './types';
+import type { AudienceItem, CardResult, Evidence, Movie, Preference, Profile, SimilarItem } from './types';
 
 export const emptyPreference: Preference = { rating: null, watchlisted: false };
 export const similarityLabel = (score: number) => `${Math.round(score * 100)}% similarity`;
@@ -47,6 +47,7 @@ export function MovieDialog({ id, profile, preference, onSave, onOpen, onClose }
   const dialog = useRef<HTMLDialogElement>(null);
   const [movie, setMovie] = useState<Movie>();
   const [items, setItems] = useState<SimilarItem[]>([]);
+  const [audience, setAudience] = useState<AudienceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [similarLoading, setSimilarLoading] = useState(true);
   const [error, setError] = useState('');
@@ -59,6 +60,7 @@ export function MovieDialog({ id, profile, preference, onSave, onOpen, onClose }
     const controller = new AbortController();
     client.movie(id, controller.signal).then(m => { if (!controller.signal.aborted) setMovie(m); }).catch(e => { if (!controller.signal.aborted) setError(message(e)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     client.similar(id, controller.signal).then(r => { if (!controller.signal.aborted) setItems(r); }).catch(e => { if (!controller.signal.aborted) setSimilarError(message(e)); }).finally(() => { if (!controller.signal.aborted) setSimilarLoading(false); });
+    client.audience(id, controller.signal).then(r => { if (!controller.signal.aborted) setAudience(r); }).catch(() => {});
     return () => controller.abort();
   }, [id]);
   async function persist(next: Preference) {
@@ -80,6 +82,7 @@ export function MovieDialog({ id, profile, preference, onSave, onOpen, onClose }
         <section className="preference-panel" aria-label="Your preferences"><div><h3>Your rating</h3>{profile ? <><div className="star-input" role="group" aria-label="Rate this movie out of 5 stars" onMouseLeave={()=>setHover(0)}>{[1,2,3,4,5].map(value=><button key={value} type="button" aria-label={`${value} ${value===1?'star':'stars'}: ${labels[value]}`} aria-pressed={preference.rating===value} disabled={saving} className={value<=(hover || preference.rating || 0) ? 'filled' : ''} onMouseEnter={()=>setHover(value)} onClick={()=>persist({...preference,rating:value})}>★</button>)}</div><div className="rating-caption">{preference.rating ? `${preference.rating}/5 · ${labels[preference.rating]}` : 'Not rated'} {preference.rating!==null && <button className="text-button" disabled={saving} onClick={()=>persist({...preference,rating:null})}>Clear</button>}</div></> : <p className="muted">Sign in to rate or save a movie.</p>}</div>
           {profile && <button className={`secondary ${preference.watchlisted?'selected':''}`} aria-pressed={preference.watchlisted} disabled={saving} onClick={()=>persist({...preference,watchlisted:!preference.watchlisted})}>{preference.watchlisted ? '✓ In your watchlist' : '+ Watchlist'}</button>}
           {feedback && <p className="preference-feedback" role="status">{feedback}</p>}</section>
+        {audience.length > 0 && <section className="similar-section" aria-labelledby="audience-title"><h3 id="audience-title">Often liked together</h3><p className="muted">Films rated 4 stars or higher by the same historical MovieLens viewers, ranked by normalized audience overlap.</p><div className="similar-grid">{audience.map(item=><article className="similar-card" key={item.movie.id}><button className="similar-link" onClick={()=>onOpen(item.movie.id)} aria-label={`Audience match: ${item.movie.title}`}><Poster movie={item.movie}/><div><strong>{item.movie.title}</strong><small>{item.co_likes.toLocaleString()} shared positive ratings</small></div></button></article>)}</div><p className="muted" style={{marginTop:12,fontSize:12}}>MovieLens data: GroupLens Research, University of Minnesota (Harper &amp; Konstan, 2015). <a href="./movielens-license.txt" target="_blank" rel="noreferrer">Dataset license</a>. Historical overlap is not a prediction of enjoyment.</p></section>}
         <section className="similar-section"><h3>Similar films</h3><p className="muted">Similarity measures catalog feature overlap, not the chance you will like the movie.</p>
           {similarLoading ? <p role="status">Finding related films…</p> : similarError ? <p role="alert" className="error">{similarError}</p> : !items.length ? <p className="muted">No similar films found in this catalog yet.</p> : <div className="similar-grid">{items.map(item=><article className="similar-card" key={item.movie.id}><button className="similar-link" onClick={()=>onOpen(item.movie.id)}><Poster movie={item.movie}/><div><strong>{item.movie.title}</strong><span className="match-label">{similarityLabel(item.similarity)}</span><small>{item.shared_genres.join(' · ') || item.shared_terms.join(' · ')}</small></div></button><EvidencePanel evidence={item.explanation}/></article>)}</div>}
         </section>

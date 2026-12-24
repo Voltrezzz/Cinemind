@@ -142,3 +142,13 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Verify real MovieLens benchmark in [run 51593266685](https://github.com/Voltrezzz/Cinemind/actions/runs/51593266685); 100,836 ratings, 9,742 movies, 610 users, 29 eligible test users. Record measured results and source fingerprints in [the versioned baseline](docs/evaluation/phase-9-baseline.json). Official download TLS verification failed; pinned license-preserving mirror succeeded without disabling TLS.
 - [ ] Before learning-to-rank tuning, increase pre-test evaluation coverage via rolling chronological validation; retain the fixed held-out final test.
 - Next: collaborative filtering, then matrix factorization, hybrid ranking and learning to rank using the same evaluation protocol.
+
+## Phase 10: collaborative filtering
+
+- [x] Build sparse item-item co-like associations with normalized cosine, minimum support and shrinkage; use bounded cache and top-K heap for signed preference inference.
+- [x] Add real MovieLens collaborative ranker to the same chronological evaluation protocol, with pinned data snapshot and no future labels.
+- [x] Attach aggregate item relationships to real TMDB catalog through unambiguous ID mapping; publish no raw interactions, distribute dataset license and attribution.
+- [x] Add audience recommendations to the real catalog dialog, without mixing them into the metadata ranker or substituting fake relationships.
+- [x] Add backend, browser adapter and real catalog smoke tests plus technical feature documentation.
+- [ ] Verify real benchmark and public catalog deployment in CI; record results and coverage.
+- Next: matrix factorization.

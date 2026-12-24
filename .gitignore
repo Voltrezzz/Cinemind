@@ -13,6 +13,7 @@ data/
 node_modules/
 dist/
 dist-demo/
+dist-catalog/
 build/
 *.egg-info/
 .DS_Store

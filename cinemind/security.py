@@ -67,7 +67,7 @@ class SecurityMiddleware:
                     # scripts and TMDB images. The separate API docs use their
                     # own assets and are not subject to this frontend CSP.
                     security[b"content-security-policy"] = (b"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                        b"img-src 'self' https://image.tmdb.org data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+                        b"img-src 'self' https://image.tmdb.org https://www.themoviedb.org data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
                 values = [(k, v) for k, v in values if k.lower() not in security]
                 message = {**message, "headers": values + list(security.items())}
             await send(message)

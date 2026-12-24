@@ -31,10 +31,10 @@ def export_preview(root: Path) -> None:
     (assets / "catalog.json").write_text(catalog_text, encoding="utf-8", newline="\n")
     # Bust browser caches when a new Pages build changes code or catalog data.
     fingerprint = sha256(catalog_text.encode("utf-8"))
-    for filename in ("index.html", "app.js", "style.css", "preview.mjs", "semantic.mjs", "personalization.mjs"):
+    for filename in ("index.html", "app.js", "style.css", "preview.mjs", "semantic.mjs", "personalization.mjs", "vector_catalog.mjs"):
         fingerprint.update((root / "web" / filename).read_bytes())
     version = fingerprint.hexdigest()[:12]
-    for filename in ("app.js", "style.css", "preview.mjs", "semantic.mjs", "personalization.mjs"):
+    for filename in ("app.js", "style.css", "preview.mjs", "semantic.mjs", "personalization.mjs", "vector_catalog.mjs"):
         shutil.copyfile(root / "web" / filename, assets / filename)
     app = (assets / "app.js").read_text(encoding="utf-8")
     for filename in ("preview.mjs", "semantic.mjs", "personalization.mjs", "catalog.json"):

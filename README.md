@@ -4,7 +4,7 @@
 
 Cinemind is a portfolio project that develops from a searchable movie catalog into a personalized, explainable recommendation system. **Phases 1–8:** live TMDB ingestion is verified in a local copy; React/TypeScript, catalog caching, request hardening, and a test-gated Pages deployment pipeline are implemented. The full app also has a local Docker build. Public production account hosting is not configured.
 
-[Open the public Cinemind demo](https://voltrezzz.github.io/Cinemind/) · [CI/CD runs](https://github.com/Voltrezzz/Cinemind/actions) · [Architecture and deployment guide](docs/phase-8.md)
+[Open public Cinemind](https://voltrezzz.github.io/Cinemind/) · [CI/CD runs](https://github.com/Voltrezzz/Cinemind/actions) · [Architecture and deployment guide](docs/phase-8.md) · [Real TMDB catalog publishing](docs/tmdb-pages.md)
 
 ## Phase 1
 
@@ -92,6 +92,12 @@ For frontend development, keep the Python API running and use `npm --prefix fron
 The React typecheck and both normal and demo builds passed in [GitHub Actions](https://github.com/Voltrezzz/Cinemind/actions/runs/50868776784). Phase 8 adds browser and container integration checks to the validation pipeline. The Phase 5 static export stays independently runnable. See [the Phase 6 guide](docs/phase-6.md).
 
 ### Hosted preview (GitHub Pages)
+
+**Real TMDB release:** the current workflow imports popular, top-rated, Tamil and Hindi movies into a temporary SQLite database, exports metadata and fitted TF-IDF vectors, validates the real-catalog React build, then deploys it. Configure the repository's private Actions secret `TMDB_ACCESS_TOKEN`. No token or private database is published. The site refreshes on pushes and weekly; a failed or missing import blocks deployment. See [the real catalog publishing guide](docs/tmdb-pages.md).
+
+The public version searches the imported catalog, rather than the entire live TMDB API. Similar films and personalized rankings are calculated on demand, and preferences are saved locally in each browser. Actual server-side accounts still require the full FastAPI service on a separate host.
+
+The following describes the legacy fictional demo export retained for tests and offline development:
 
 The [Cinemind preview](https://voltrezzz.github.io/Cinemind/) uses six fictional demo records and recommendations precomputed by the same Python TF-IDF engine. It also has browser-based semantic search, which downloads a public model and performs inference locally. Search queries are not sent to a text-generation API. Ratings and watchlists stay in browser local storage; no account is created. The preview does not fetch live TMDB data or run Python on GitHub Pages.
 

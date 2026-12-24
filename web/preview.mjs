@@ -1,4 +1,5 @@
-// Request adapter for the Pages demo; the real backend still uses HTTP.
+// Request adapter for static Pages catalogs; the real backend still uses HTTP.
+import {similarMovies} from './vector_catalog.mjs';
 export function previewRequest(data, path) {
   const url = new URL(path, "https://cinemind.invalid");
   const movies = data.movies;
@@ -44,7 +45,7 @@ export function previewRequest(data, path) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("Invalid limit");
     return {
       movie_id: movie.id, method: data.method, catalog_size: movies.length,
-      items: data.recommendations[String(movie.id)].slice(0, limit),
+      items: similarMovies(data, movie, limit),
     };
   }
   throw new Error("Unknown preview path");

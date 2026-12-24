@@ -55,8 +55,15 @@ export function createBrowserSearch(load = async onProgress => {
     if (!vectorsPromise || fingerprint !== key) {
       fingerprint = key;
       onProgress("Creating movie embeddings…");
-      vectorsPromise = model(texts, {pooling: "mean", normalize: true})
-        .then(output => output.tolist())
+      vectorsPromise = (async () => {
+        const vectors = [];
+        for (let i = 0; i < texts.length; i += 16) {
+          onProgress(`Creating movie embeddings (${i}/${texts.length}).`);
+          const output = await model(texts.slice(i, i + 16), {pooling: "mean", normalize: true});
+          vectors.push(...output.tolist());
+        }
+        return vectors;
+      })()
         .catch(error => { vectorsPromise = undefined; throw error; });
     }
     const vectors = await vectorsPromise;

@@ -50,13 +50,17 @@ class TMDBClient:
             backdrop_path=item.get("backdrop_path"),
         )
 
-    def pages(self, pages: int = 1, query: str = ""):
+    def pages(self, pages: int = 1, query: str = "", *, sort_by: str = "popularity.desc", original_language: str = ""):
         if not 1 <= pages <= 50:
             raise ValueError("Import 1 to 50 pages at a time.")
         genres = self.genre_map()
         path = "/search/movie" if query else "/discover/movie"
         params = {"language": "en-US", "include_adult": "false"}
-        params.update({"query": query} if query else {"sort_by": "popularity.desc"})
+        params.update({"query": query} if query else {"sort_by": sort_by})
+        if not query and original_language:
+            params["with_original_language"] = original_language
+        if not query and sort_by == "vote_average.desc":
+            params["vote_count.gte"] = 500
         for page in range(1, pages + 1):
             data = self._get(path, {**params, "page": page})
             yield [self.normalize(item, genres) for item in data["results"]]

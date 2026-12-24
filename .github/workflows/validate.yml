@@ -4,6 +4,8 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * 1'
 
 permissions:
   contents: read
@@ -34,6 +36,7 @@ jobs:
         run: |
           npm --prefix frontend run build
           npm --prefix frontend run build:demo
+          npm --prefix frontend run build:catalog
       - name: Build local full-app container
         run: docker build -t cinemind:ci .
       - name: Install browser smoke-test dependencies
@@ -61,11 +64,28 @@ jobs:
           path: build/screenshots/
           if-no-files-found: ignore
           retention-days: 7
-      - name: Prepare public demo artifact
+      - name: Import real TMDB metadata into temporary SQLite and export the catalog
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          TMDB_ACCESS_TOKEN: ${{ secrets.TMDB_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$TMDB_ACCESS_TOKEN" ]; then
+            echo 'Missing private repository Actions secret TMDB_ACCESS_TOKEN. No public deployment was made.' >&2
+            exit 1
+          fi
+          python -m cinemind.export_tmdb_catalog --pages 20 --output frontend/dist-catalog/catalog.json
+      - name: Validate the real catalog browser interface
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          mkdir -p build/real-pages/Cinemind
+          cp -a frontend/dist-catalog/. build/real-pages/Cinemind/
+          python -m http.server 8002 --bind 127.0.0.1 --directory build/real-pages > /tmp/cinemind-real.log 2>&1 &
+          python scripts/catalog_smoke.py http://127.0.0.1:8002/Cinemind/
+      - name: Prepare real TMDB catalog artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: frontend/dist-demo
+          path: frontend/dist-catalog
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: tests
@@ -81,6 +101,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Publish tested fictional demo
+      - name: Publish tested real TMDB catalog
         id: deployment
         uses: actions/deploy-pages@v4

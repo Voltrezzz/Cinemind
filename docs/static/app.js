@@ -1,6 +1,6 @@
-import { previewRequest } from "./preview.mjs?v=0e15c87aaafd";
-import { createBrowserSearch } from "./semantic.mjs?v=0e15c87aaafd";
-import { rankPreview, readPreferences, savePreference } from "./personalization.mjs?v=0e15c87aaafd";
+import { previewRequest } from "./preview.mjs?v=c8c785ccc6c0";
+import { createBrowserSearch } from "./semantic.mjs?v=c8c785ccc6c0";
+import { rankPreview, readPreferences, savePreference } from "./personalization.mjs?v=c8c785ccc6c0";
 
 const form = document.querySelector("#filters");
 const semanticForm = document.querySelector("#semantic-search");
@@ -39,7 +39,7 @@ function element(tag, text, className) {
 
 function getPreviewData() {
     if (!previewData) {
-      previewData = fetch(new URL("./catalog.json?v=0e15c87aaafd", import.meta.url))
+      previewData = fetch(new URL("./catalog.json?v=c8c785ccc6c0", import.meta.url))
         .then(response => {
           if (!response.ok) throw new Error("Demo data unavailable");
           return response.json();

@@ -124,3 +124,11 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Document both deployment modes, architecture, local container usage, rollback and remaining production prerequisites.
 - [x] Verify CI container and browser checks and successful public Pages deployment in [run 51583437992](https://github.com/Voltrezzz/Cinemind/actions/runs/51583437992): all 52 Python tests, 10 JS tests, both React builds, full container build, and demo/full Chromium smoke checks passed. The first run's startup health check failed on a connection reset; commit `b28f285` fixed the readiness retry.
 - [ ] Production hosting of the real TMDB-backed app, PostgreSQL validation, actual semantic inference, independent relevance evaluation and security review remain separate work.
+
+## Real public TMDB catalog
+
+- [x] Add a separate real-catalog build with compact fitted vectors, browser rankings, real IDs and isolated persistent browser preferences.
+- [x] Import real provider records using a private Actions secret in a temporary SQLite database; export only public metadata and normalized recommendation vectors. Schedule weekly catalog refreshes.
+- [x] Verify local browser/Python recommendation parity and reject empty/fictional exports.
+- [ ] Verify live Actions secret, successful TMDB import, real-catalog browser smoke checks and Pages deployment.
+- The user selected GitHub Pages for now. Public cross-device accounts and a hosted SQL server are not part of this release.

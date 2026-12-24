@@ -30,4 +30,20 @@ Run `python -m cinemind.ranking_evaluation --dataset PATH_TO_MOVIELENS --output 
 
 [Benchmark run](https://github.com/Voltrezzz/Cinemind/actions/runs/51606500585) and [aggregate v1 report](evaluation/phase-13-ltr-v1.json): 58 queries, 15,952 pairs, objective 0.6931 to 0.6362, but zero relevant hits in final top-10 rankings (NDCG@10 0.0000 versus hybrid 0.1366). The head learned negative collaborative, matrix and popularity coefficients. Hard negatives selected by a fixed existing ranker may have been plausibly relevant but unobserved; oversampling them likely biased the pair contrast, although this is not proven causally. This is a failed quality experiment, not an improvement. Its source and measured result remain in Git history. The v2 revision removes preferential hard sampling, imposes monotonic signal coefficients and adds the earlier-window diagnostic. Because v1 final-test metrics were visible before redesign, interpret the next comparison as repeated exploratory evaluation; use a new external cohort before any generalization claim.
 
-Version 2 real-data results pending CI.
+## Measured version 2 results
+
+[Successful v2 benchmark](https://github.com/Voltrezzz/Cinemind/actions/runs/51607389210) and [versioned aggregate report](evaluation/phase-13-ltr-v2.json). Pinned dataset: 100,836 ratings, 9,742 films, 610 historical users. The earlier-window diagnostic trained on 24,704 contrast pairs across 44 user-window queries; the 14-query last pre-test window gave NDCG@10 0.1240 versus 0.0839 for popularity (recall 0.0553 versus 0.0792). No hyperparameter was selected using this diagnosis.
+
+The refit head used 31,904 pairs across all 58 user-window queries, reducing the regularized training loss from 0.6931 to 0.4953. Ordered coefficients: content 0.8356, collaborative 0.2740, matrix 0.6530, popularity 0.7145, collaborative-evidence 1.2145, latent-evidence 0.3744. These are unconstrained-scale coefficients (the first four nonnegative), not percentages or probabilities. The same 29-user final cohort and 8,187 historical candidates yielded:
+
+| Model | Precision@10 | Recall@10 | NDCG@10 | MRR@10 | Hit rate@10 | Coverage |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Popularity | 0.0862 | 0.0441 | 0.1007 | 0.1425 | 0.2414 | 0.0081 |
+| Item collaborative | 0.1276 | 0.0506 | 0.1321 | 0.2139 | 0.4483 | 0.0126 |
+| Fixed hybrid | 0.1310 | 0.0515 | 0.1366 | 0.2199 | 0.4483 | 0.0131 |
+| LTR v1 (failed, exploratory) | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0128 |
+| LTR v2 (monotone) | 0.1483 | 0.0491 | 0.1573 | 0.2425 | 0.4483 | 0.0151 |
+
+V2 NDCG@10 increased by 15.2% relative to fixed hybrid and 56.3% relative to popularity. Precision and MRR improved relative to hybrid, while recall declined and hit rate did not change. The pre-test diagnostic is also better than popularity on NDCG but worse on recall. These are exploratory offline proxy results, not statistically established improvement or independent confirmation; v1 failure informed v2 design and test cohort was reused. Retain the existing hybrid as the public default.
+
+The [successful v2 release](https://github.com/Voltrezzz/Cinemind/actions/runs/51607389150) independently refit the same six coefficients using only rolling pre-test labels. It passed 80 Python and 16 JS tests, frontend and Docker builds, and Chromium checks on the actual 634-film TMDB static catalog, including popularity cold start, post-rating learned inference, seen-item exclusion, attribution and mobile layout. GitHub Pages deployment succeeded.

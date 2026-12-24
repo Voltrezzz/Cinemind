@@ -1,6 +1,7 @@
 """Smoke-test the actual real-catalog Pages release. No TMDB token required."""
 import sys
 import json
+from math import isfinite
 from urllib.request import urlopen
 from urllib.parse import urljoin
 from playwright.sync_api import sync_playwright, expect
@@ -26,6 +27,15 @@ def main(url):
         assert len({item["movie_id"] for item in items}) == len(items)
     with urlopen(urljoin(url, "movielens-license.txt"),timeout=10) as response:
         assert b"Usage License" in response.read()
+    matrix = data["matrix"]
+    assert matrix["method"] == "biased-mf-sgd-v1" and matrix["covered_movies"] > 24
+    assert matrix["covered_movies"] == len(matrix["items"]) <= len(catalog_ids)
+    assert matrix["file_sha256"] == model["file_sha256"]
+    for mid, row in matrix["items"].items():
+        assert int(mid) in catalog_ids and row["rating_count"] >= matrix["minimum_item_ratings"]
+        assert set(row) == {"bias", "vector", "rating_count"}
+        assert len(row["vector"]) == matrix["config"]["factors"] and all(isfinite(x) for x in row["vector"])
+        assert isfinite(row["bias"])
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
@@ -55,6 +65,11 @@ def main(url):
         expect(page.locator(".movie-card")).to_have_count(1)
         page.get_by_role("button", name="For you").click()
         expect(page.locator(".movie-card")).to_have_count(24)
+        page.get_by_role("combobox", name="Recommendation method").select_option("matrix")
+        expect(page.get_by_text("Rate at least two MovieLens-mapped films", exact=False)).to_be_visible()
+        expect(page.locator(".movie-card")).to_have_count(0)
+        page.get_by_role("combobox", name="Recommendation method").select_option("content")
+        expect(page.locator(".movie-card")).to_have_count(24)
         page.set_viewport_size({"width":390,"height":844})
         page.get_by_role("button", name="Discover", exact=True).click()
         expect(page.locator(".movie-card")).to_have_count(24)
@@ -70,6 +85,24 @@ def main(url):
         target_id = model["neighbors"][str(initial[seed_index]["id"])][0]["movie_id"]
         audience.first.click()
         expect(page.get_by_role("dialog").locator("#movie-title")).to_have_text(next(m["title"] for m in data["movies"] if m["id"] == target_id))
+        page.get_by_role("button", name="Close movie details").click()
+        indices = [i for i, movie in enumerate(initial) if str(movie["id"]) in matrix["items"]][:2]
+        assert len(indices) == 2
+        for i, rating_label in zip(indices, ("5 stars: Loved it", "2 stars: Below average")):
+            page.locator(".movie-card").nth(i).click()
+            dialog = page.get_by_role("dialog")
+            expect(dialog.locator("#movie-title")).to_have_text(initial[i]["title"])
+            dialog.get_by_role("button", name=rating_label).click()
+            expect(dialog.get_by_role("button", name=rating_label)).to_have_attribute("aria-pressed", "true")
+            dialog.get_by_role("button", name="Close movie details").click()
+        page.get_by_role("button", name="For you").click()
+        page.get_by_role("combobox", name="Recommendation method").select_option("matrix")
+        expect(page.get_by_text("Learned taste from", exact=False)).to_be_visible()
+        expect(page.locator(".movie-card")).to_have_count(24)
+        expect(page.get_by_text("MovieLens dataset license and attribution")).to_be_visible()
+        for i in indices:
+            expect(page.get_by_role("button", name=f"View {initial[i]['title']}", exact=True)).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Matrix results mobile width overflow"
         assert not errors, errors
         assert not api_calls, "Static catalog unexpectedly called a private API"
         browser.close()

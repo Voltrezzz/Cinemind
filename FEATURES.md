@@ -27,13 +27,17 @@ Compute shrinkage-regularized cosine similarity of positive audience interaction
 
 **Verified result:** test NDCG@10 increased from 0.1007 (popularity) to 0.1321 (item collaborative), a 31.2% relative improvement on a 29-user warm offline test cohort with 8,187 candidate movies. The [verified production release](https://github.com/Voltrezzz/Cinemind/actions/runs/51594828027) supported 190 of 226 mapped TMDB movies (635 total), and passed 66 Python and 11 JavaScript tests plus real-catalog Chromium coverage. See [implementation guide](docs/phase-10.md) and [versioned evaluation report](docs/evaluation/phase-10-collaborative.json). This is an exploratory benchmark, not proof of production-wide relevance improvement.
 
+## Phase 11 — matrix factorization (A4)
+
+Implement biased explicit-rating factorization from scratch using deterministic stochastic gradient descent on sparse observed ratings, L2 regularization, 16-dimensional latent factors and separate user/item bias terms. Evaluate both trained user factors and ridge-regression fold-in on fixed chronological splits. Publish only supported, unambiguous TMDB-mapped item factors and their biases, not individual user data. The browser learns a preference vector locally by solving regularized normal equations through Cholesky decomposition, then ranks unseen supported movies in **For you → Learned audience taste**. See [technical guide](docs/phase-11.md); real benchmark and deployment verification pending.
+
 ## Approved implementation roadmap
 
 The next commits prioritize actual engineering over UI decorations. Planned items below are **not yet implemented**, even if an earlier basic version exists.
 
 | Area | Selected work |
 | --- | --- |
-| Machine learning | A3 evaluation framework and A2 collaborative filtering (implemented and verified); A4 matrix factorization; A1 hybrid ranking; A5 learning to rank. |
+| Machine learning | A3 evaluation framework and A2 collaborative filtering (implemented and verified); A4 matrix factorization (implementation pending CI verification); A1 hybrid ranking; A5 learning to rank. |
 | Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction. |
 | Backend | C1 incremental ingestion; C2 enriched catalog; C3 layered caching; C4 PostgreSQL optimization; C7 approximate nearest-neighbor benchmarking; C10 production backend when hosting is approved. Prioritize necessary reliability controls over architectural complexity. |
 | DSA | D1 top-k heap; D2 inverted index; D3 graph traversal; D6 group rank aggregation; D7 LRU caching when justified. Additional optimization work when measurable. |

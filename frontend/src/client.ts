@@ -2,7 +2,8 @@ import { previewRequest } from '../../web/preview.mjs';
 import { createBrowserSearch } from '../../web/semantic.mjs';
 import { rankPreview, readPreferences, savePreference } from '../../web/personalization.mjs';
 import { audienceMatches } from '../../web/collaborative.mjs';
-import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem } from './types';
+import { matrixAvailable, rankMatrix } from '../../web/matrix.mjs';
+import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem, MatrixResult } from './types';
 
 // Static catalog modes run in the browser; the normal build uses FastAPI.
 export const isDemo = import.meta.env.MODE === 'demo';
@@ -52,7 +53,7 @@ export const client = {
   async status(signal?: AbortSignal): Promise<CatalogStatus> {
     if (isStatic) {
       const data = await staticData();
-      return { counts: { tmdb: isCatalog ? data.movies.length : 0, demo: isDemo ? data.movies.length : 0 }, active_source: staticSource, updated_at: data.updated_at };
+      return { counts: { tmdb: isCatalog ? data.movies.length : 0, demo: isDemo ? data.movies.length : 0 }, active_source: staticSource, updated_at: data.updated_at, matrix_available: isCatalog && Boolean(matrixAvailable(data)) };
     }
     return request('/api/catalog', signal);
   },
@@ -100,5 +101,9 @@ export const client = {
   async personalized(source: Source): Promise<PersonalResult> {
     if (isStatic) return rankPreview(await staticData(), readPreferences(localStorage, staticSource), 24) as unknown as PersonalResult;
     return privateRequest(`/api/me/recommendations?source=${source}&limit=24`);
+  },
+  async matrix(): Promise<MatrixResult> {
+    if (!isCatalog) return {matchedRatings:0,ready:false,items:[]};
+    return rankMatrix(await staticData(), readPreferences(localStorage, staticSource), 24) as unknown as MatrixResult;
   },
 };

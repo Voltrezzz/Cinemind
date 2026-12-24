@@ -153,3 +153,13 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Verify real benchmark in [run 51594828149](https://github.com/Voltrezzz/Cinemind/actions/runs/51594828149): identical Phase 9 dataset checksums, NDCG@10 0.1321 versus 0.1007 popularity (31.2% relative improvement; 29 eligible test users). [Aggregate report](docs/evaluation/phase-10-collaborative.json).
 - [x] Verify public catalog deployment in [run 51594828027](https://github.com/Voltrezzz/Cinemind/actions/runs/51594828027): 66 Python tests, 11 JavaScript tests, builds and browser smoke passed; 635 TMDB movies, 226 mapped and 190 with supported associations.
 - Next: matrix factorization.
+
+## Phase 11: matrix factorization
+
+- [x] Implement explicit-rating biased matrix factorization from scratch with seeded SGD, regularization, compact factors and training diagnostics.
+- [x] Evaluate trained historical factors and new-viewer fold-in against the same chronological baselines; fix parameters up front.
+- [x] Export supported, unambiguous TMDB item factors only, with licensed dataset provenance; no historical user factors or raw ratings.
+- [x] Add local browser ridge-regression profile inference using Cholesky and a learned audience taste ranking option; preserve existing content ranking and cold-profile message.
+- [x] Add unit, Python/JavaScript numerical parity and real-catalog browser validation, plus recruiter-facing technical documentation.
+- [ ] Verify real benchmark and release; record measured outcomes.
+- Next: multi-signal hybrid ranking.

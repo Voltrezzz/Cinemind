@@ -96,7 +96,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
           python -m cinemind.export_matrix --dataset build/movielens-mirror --catalog frontend/dist-catalog/catalog.json --origin 'andres-alcala-gtz/movielens@8837c5aba46d0f0d2d86ddcbf79a1f8ad1f70e4c (mirror)'
-      - name: Calibrate hybrid weights using only rolling pre-test windows
+      - name: Calibrate hybrid and train pairwise ranker using only rolling pre-test windows
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
           python -m cinemind.export_hybrid --dataset build/movielens-mirror --catalog frontend/dist-catalog/catalog.json --origin 'andres-alcala-gtz/movielens@8837c5aba46d0f0d2d86ddcbf79a1f8ad1f70e4c (mirror)'

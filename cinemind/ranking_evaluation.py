@@ -19,6 +19,7 @@ from typing import Callable
 from .collaborative import ItemCollaborative, MIN_SUPPORT, SHRINKAGE
 from .matrix_factorization import MatrixFactorization, MFConfig, FOLD_IN_REGULARIZATION
 from .hybrid import HybridScorer, CHANNELS, WEIGHT_GRID, EDGE_LIMIT
+from .learning_to_rank import PairwiseTrainer, learned_ranker
 
 
 @dataclass(frozen=True)
@@ -205,7 +206,8 @@ def evaluate_ranker(fold: Fold, rank: Ranker, k: int) -> dict:
             'catalog_coverage': len(recommended) / len(fold.candidates)}
 
 
-def calibrate_hybrid(train: tuple[Rating, ...], validation: tuple[Rating, ...], genres, k: int = 10) -> dict:
+def calibrate_hybrid(train: tuple[Rating, ...], validation: tuple[Rating, ...], genres, k: int = 10,
+                     pairwise_trainer: PairwiseTrainer | None = None) -> dict:
     """Three rolling, disjoint label windows strictly before the final test.
 
     Each model is fitted using only ratings preceding its own window. Compute
@@ -236,6 +238,8 @@ def calibrate_hybrid(train: tuple[Rating, ...], validation: tuple[Rating, ...], 
         scorer = HybridScorer(history, fold.candidates, genres, item, matrix)
         for case in fold.cases:
             unseen, features = scorer.features(case.history)
+            if pairwise_trainer is not None:
+                pairwise_trainer.add_query(unseen, features, case.relevant)
             for i, weights in enumerate(WEIGHT_GRID):
                 ranked = scorer.rank_features(unseen, features, weights, k)
                 totals[i] += ranking_metrics(ranked, case.relevant, k)['ndcg']
@@ -253,7 +257,9 @@ def calibrate_hybrid(train: tuple[Rating, ...], validation: tuple[Rating, ...], 
 
 def benchmark(dataset: Dataset, k: int = 10) -> dict:
     split = temporal_split(dataset.ratings)
-    calibration = calibrate_hybrid(split.train, split.validation, dataset.genres, k)
+    trainer = PairwiseTrainer()
+    calibration = calibrate_hybrid(split.train, split.validation, dataset.genres, k, trainer)
+    learned = trainer.fit()
     weights = tuple(calibration['selected_weights'][channel] for channel in CHANNELS)
     results = {}
     for name, history, labels in [('validation', split.train, split.validation),
@@ -274,13 +280,17 @@ def benchmark(dataset: Dataset, k: int = 10) -> dict:
                                     'matrix_fold_in': evaluate_ranker(fold, factorization.rank_fold_in, k),
                                     'hybrid': evaluate_ranker(fold, hybrid.ranker(weights), k)},
                          'matrix_training_rmse': {'initial': factorization.initial_rmse, 'final': factorization.final_rmse}}
+        # The validation window supplied training labels, so report learned
+        # ranking only on the final, untouched test fold.
+        if name == 'test':
+            results[name]['models']['learning_to_rank'] = evaluate_ranker(fold, learned_ranker(hybrid, learned), k)
     return {'protocol': 'global-temporal-v1', 'dataset': 'ml-latest-small development snapshot',
             'file_sha256': dataset.hashes, 'ratings': len(dataset.ratings), 'movies': len(dataset.genres),
             'movies_with_tmdb_link': len(dataset.tmdb_ids), 'users': len({r.user for r in dataset.ratings}),
             'k': k, 'positive_rating_at_least': 4.0, 'minimum_history_ratings': 5,
             'collaborative_parameters': {'minimum_pair_support': MIN_SUPPORT, 'shrinkage': SHRINKAGE},
             'matrix_parameters': {**asdict(MFConfig()), 'fold_in_regularization': FOLD_IN_REGULARIZATION},
-            'hybrid_calibration': calibration, 'hybrid_edge_limit': EDGE_LIMIT,
+            'hybrid_calibration': calibration, 'hybrid_edge_limit': EDGE_LIMIT, 'learning_to_rank': learned,
             'validation_start_utc': datetime.fromtimestamp(split.validation_start, timezone.utc).isoformat(),
             'test_start_utc': datetime.fromtimestamp(split.test_start, timezone.utc).isoformat(),
             'folds': results}

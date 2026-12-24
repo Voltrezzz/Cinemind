@@ -42,6 +42,12 @@ def main(url):
     assert set(hybrid["weights"]) == {"content", "collaborative", "matrix", "popularity"}
     assert all(w > 0 for w in hybrid["weights"].values()) and abs(sum(hybrid["weights"].values()) - 1) < 1e-9
     assert hybrid["calibration"]["selected_weights"] == hybrid["weights"] and hybrid["calibration"]["queries"] > 0
+    learned = data["learning_to_rank"]
+    assert learned["method"] == "pairwise-logistic-ltr-v1" and learned["file_sha256"] == hybrid["file_sha256"]
+    assert learned["features"] == ["content", "collaborative", "matrix", "popularity", "collaborative_supported", "matrix_supported"]
+    assert len(learned["coefficients"]) == 6 and all(isfinite(w) for w in learned["coefficients"])
+    assert 0 < learned["training_queries"] <= hybrid["calibration"]["queries"] and learned["training_pairs"] > 0
+    assert 0 <= learned["final_objective"] < learned["initial_objective"]
     assert model["hybrid_edge_limit"] == 64
     for seed, rows in model["hybrid_neighbors"].items():
         assert int(seed) in catalog_ids and 0 < len(rows) <= 64
@@ -62,6 +68,11 @@ def main(url):
         expect(page.get_by_role("combobox", name="Recommendation method")).to_have_value("hybrid")
         expect(page.get_by_text("Popular films to start", exact=False)).to_be_visible()
         expect(page.locator(".movie-card")).to_have_count(24)
+        page.get_by_role("combobox", name="Recommendation method").select_option("learned")
+        expect(page.get_by_text("Popular films to start. Rate or save movies to activate the learned ranker.")).to_be_visible()
+        expect(page.locator(".movie-card")).to_have_count(24)
+        assert page.locator(".movie-card").first.inner_text().find(sorted(data["movies"], key=lambda m: (-m["vote_count"], m["id"]))[0]["title"]) != -1
+        page.get_by_role("combobox", name="Recommendation method").select_option("hybrid")
         page.get_by_role("button", name="Discover", exact=True).click()
         expect(page.locator(".movie-card")).to_have_count(24)
         page.locator(".movie-card").first.click()
@@ -128,6 +139,13 @@ def main(url):
         for i in indices:
             expect(page.get_by_role("button", name=f"View {initial[i]['title']}", exact=True)).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Hybrid results mobile width overflow"
+        page.get_by_role("combobox", name="Recommendation method").select_option("learned")
+        expect(page.get_by_text("Learning to rank orders films", exact=False)).to_be_visible()
+        expect(page.locator(".movie-card")).to_have_count(24)
+        expect(page.get_by_text("MovieLens dataset license and attribution")).to_be_visible()
+        for i in indices:
+            expect(page.get_by_role("button", name=f"View {initial[i]['title']}", exact=True)).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Learned ranking mobile width overflow"
         assert not errors, errors
         assert not api_calls, "Static catalog unexpectedly called a private API"
         browser.close()

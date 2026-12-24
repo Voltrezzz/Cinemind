@@ -4,6 +4,7 @@ import { rankPreview, readPreferences, savePreference } from '../../web/personal
 import { audienceMatches } from '../../web/collaborative.mjs';
 import { matrixAvailable, rankMatrix } from '../../web/matrix.mjs';
 import { hybridAvailable, rankHybrid } from '../../web/hybrid.mjs';
+import { learnedAvailable, rankLearned } from '../../web/learning_to_rank.mjs';
 import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem, MatrixResult, HybridResult } from './types';
 
 // Static catalog modes run in the browser; the normal build uses FastAPI.
@@ -54,7 +55,7 @@ export const client = {
   async status(signal?: AbortSignal): Promise<CatalogStatus> {
     if (isStatic) {
       const data = await staticData();
-      return { counts: { tmdb: isCatalog ? data.movies.length : 0, demo: isDemo ? data.movies.length : 0 }, active_source: staticSource, updated_at: data.updated_at, matrix_available: isCatalog && Boolean(matrixAvailable(data)), hybrid_available: isCatalog && hybridAvailable(data) };
+      return { counts: { tmdb: isCatalog ? data.movies.length : 0, demo: isDemo ? data.movies.length : 0 }, active_source: staticSource, updated_at: data.updated_at, matrix_available: isCatalog && Boolean(matrixAvailable(data)), hybrid_available: isCatalog && hybridAvailable(data), learned_available: isCatalog && learnedAvailable(data) };
     }
     return request('/api/catalog', signal);
   },
@@ -109,5 +110,8 @@ export const client = {
   },
   async hybrid(): Promise<HybridResult> {
     return rankHybrid(await staticData(), readPreferences(localStorage, staticSource), 24) as unknown as HybridResult;
+  },
+  async learned(): Promise<HybridResult> {
+    return rankLearned(await staticData(), readPreferences(localStorage, staticSource), 24) as unknown as HybridResult;
   },
 };

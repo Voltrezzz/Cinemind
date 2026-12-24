@@ -175,3 +175,11 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Verify real benchmark in [run 51603542104](https://github.com/Voltrezzz/Cinemind/actions/runs/51603542104): 58 pre-test user-window queries in three windows selected 0.10 content, 0.75 collaborative, 0.05 matrix, 0.10 popularity; final test NDCG@10 0.1366 versus 0.1321 collaborative and 0.1007 popularity (29-user cohort). [Versioned report](docs/evaluation/phase-12-hybrid.json).
 - [x] Verify real catalog in [run 51603541912](https://github.com/Voltrezzz/Cinemind/actions/runs/51603541912): independent pre-test calibration produced the same weights; 634 TMDB movies, 190 supported co-like and 198 supported latent factors, 74 Python and 14 JS tests plus real browser checks passed.
 - Next: learning to rank.
+
+## Phase 13: supervised pairwise learning to rank
+
+- [x] Fit a six-feature linear ranking head from bounded, deterministic preference contrasts in rolling pre-test windows using query-balanced regularized logistic loss.
+- [x] Freeze coefficients before final test; compare on the same complete candidate cohort, without reporting training-window scores as independent learned-model validation.
+- [x] Export only aggregate coefficients/diagnostics and serve browser-local experimental inference alongside the default hybrid, with popularity cold start, recommendation reasons and seen-title exclusion.
+- [x] Add numerical parity, leakage-invariance, learning objective and browser tests; write [technical guide](docs/phase-13.md).
+- [ ] Verify pinned MovieLens benchmark, live catalog deployment and record aggregate results.

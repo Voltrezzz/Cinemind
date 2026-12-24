@@ -139,5 +139,6 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Implement popularity and signed genre-affinity baselines plus Precision@K, Recall@K, NDCG@K, MRR@K, hit rate and catalog coverage.
 - [x] Add protocol unit tests and independent real-data evaluation workflow; only aggregate metrics are exported.
 - [x] Add [recruiter-facing engineering inventory](FEATURES.md) and [evaluation protocol](docs/phase-9.md).
-- [ ] Verify real MovieLens benchmark in GitHub Actions and record observed results.
+- [x] Verify real MovieLens benchmark in [run 51593266685](https://github.com/Voltrezzz/Cinemind/actions/runs/51593266685); 100,836 ratings, 9,742 movies, 610 users, 29 eligible test users. Record measured results and source fingerprints in [the versioned baseline](docs/evaluation/phase-9-baseline.json). Official download TLS verification failed; pinned license-preserving mirror succeeded without disabling TLS.
+- [ ] Before learning-to-rank tuning, increase pre-test evaluation coverage via rolling chronological validation; retain the fixed held-out final test.
 - Next: collaborative filtering, then matrix factorization, hybrid ranking and learning to rank using the same evaluation protocol.

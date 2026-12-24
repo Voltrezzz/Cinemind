@@ -42,6 +42,22 @@ Both baselines rank the identical candidate set. The genre model is purposefully
 
 Only observed positive ratings are labeled relevant; unrated items may still be good recommendations. Selection bias, unavailable new movies, temporal drift and uneven user activity limit interpretation. A higher metric is not a calibrated probability of satisfaction. Avoid selecting parameters based on test scores, and compare models on the same snapshot and cohort.
 
+## Observed baseline (2026-12-24)
+
+[Successful CI run](https://github.com/Voltrezzz/Cinemind/actions/runs/51593266685) · [Exact aggregate JSON report](evaluation/phase-9-baseline.json). The official download failed TLS verification in the runner, so the pinned, licensed mirror supplied 100,836 ratings, 9,742 movies, 610 users and 9,734 MovieLens-to-TMDB links. File hashes and provenance are in the report.
+
+| Fold | Evaluated / held-out users | Candidates | Eligible / all held-out positives |
+| --- | ---: | ---: | ---: |
+| Validation | 14 / 106 | 7,056 | 381 / 7,816 |
+| Test | 29 / 96 | 8,187 | 1,125 / 6,402 |
+
+| Test ranker | Precision@10 | Recall@10 | NDCG@10 | MRR@10 | Catalog coverage |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Popularity | 0.0862 | 0.0441 | 0.1007 | 0.1425 | 0.0081 |
+| Genre affinity | 0.0172 | 0.0010 | 0.0213 | 0.0431 | 0.0209 |
+
+Popularity outperformed the elementary genre-affinity ranker on this test. Genre affinity covered more items, but at lower measured relevance. These are not scores for the live TMDB recommender. The global time cut produces a small warm-user cohort; the sample is not large enough for strong generalization claims. Before tuning learned rankers, add rolling-origin chronological validation to obtain more pre-test queries, while preserving the fixed final test and avoiding cross-user future leakage. Cold-start performance must be reported separately.
+
 ## Attribution
 
 F. Maxwell Harper and Joseph A. Konstan (2015), *The MovieLens Datasets: History and Context*, ACM Transactions on Interactive Intelligent Systems 5(4), Article 19. [DOI: 10.1145/2827872](https://doi.org/10.1145/2827872). Dataset courtesy of GroupLens Research at the University of Minnesota; no endorsement is implied.

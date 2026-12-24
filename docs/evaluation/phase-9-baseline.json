@@ -1,0 +1,83 @@
+{
+  "dataset": "ml-latest-small development snapshot",
+  "file_sha256": {
+    "links.csv": "97ad18e4e56a09363c65676b6cb3482ce3e2cea2372a24620c1599c843325f31",
+    "movies.csv": "5a5f32dd9bb3797b8e728a1b98958789d2b13f294a69fdfbc5727f8a9611aa07",
+    "ratings.csv": "aa289ca83157595d0df6aea1be6a4ded676ddc4385472e8313a8ed9805352646"
+  },
+  "folds": {
+    "test": {
+      "candidate_movies": 8187,
+      "eligible_positives": 1125,
+      "evaluated_users": 29,
+      "heldout_positives": 6402,
+      "heldout_ratings": 15126,
+      "heldout_users": 96,
+      "history_ratings": 85710,
+      "models": {
+        "genre_affinity": {
+          "catalog_coverage": 0.02088677171124954,
+          "mean_metrics": {
+            "hit_rate": 0.06896551724137931,
+            "mrr": 0.04310344827586207,
+            "ndcg": 0.021285653833154543,
+            "precision": 0.017241379310344827,
+            "recall": 0.0009904886752177392
+          }
+        },
+        "popularity": {
+          "catalog_coverage": 0.008061561011359472,
+          "mean_metrics": {
+            "hit_rate": 0.2413793103448276,
+            "mrr": 0.14252873563218388,
+            "ndcg": 0.10068093382323028,
+            "precision": 0.08620689655172414,
+            "recall": 0.04406901727870977
+          }
+        }
+      }
+    },
+    "validation": {
+      "candidate_movies": 7056,
+      "eligible_positives": 381,
+      "evaluated_users": 14,
+      "heldout_positives": 7816,
+      "heldout_ratings": 15125,
+      "heldout_users": 106,
+      "history_ratings": 70585,
+      "models": {
+        "genre_affinity": {
+          "catalog_coverage": 0.013038548752834467,
+          "mean_metrics": {
+            "hit_rate": 0.07142857142857142,
+            "mrr": 0.017857142857142856,
+            "ndcg": 0.006770597454967913,
+            "precision": 0.0071428571428571435,
+            "recall": 0.001519756838905775
+          }
+        },
+        "popularity": {
+          "catalog_coverage": 0.006802721088435374,
+          "mean_metrics": {
+            "hit_rate": 0.2857142857142857,
+            "mrr": 0.19047619047619047,
+            "ndcg": 0.08394100417000841,
+            "precision": 0.05,
+            "recall": 0.07915858088271881
+          }
+        }
+      }
+    }
+  },
+  "k": 10,
+  "minimum_history_ratings": 5,
+  "movies": 9742,
+  "movies_with_tmdb_link": 9734,
+  "positive_rating_at_least": 4,
+  "protocol": "global-temporal-v1",
+  "ratings": 100836,
+  "source": "andres-alcala-gtz/movielens@8837c5aba46d0f0d2d86ddcbf79a1f8ad1f70e4c (mirror)",
+  "test_start_utc": "2016-11-19T08:04:22+00:00",
+  "users": 610,
+  "validation_start_utc": "2013-08-18T10:49:29+00:00"
+}

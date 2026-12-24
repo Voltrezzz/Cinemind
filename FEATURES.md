@@ -19,7 +19,7 @@ Cinemind is a real TMDB-backed discovery site and a software engineering portfol
 
 **Implementation:** `cinemind/ranking_evaluation.py` loads official MovieLens development CSVs, validates IDs and rating data, fingerprints the input files and constructs chronological training, validation and test folds. Popularity and signed genre-affinity baselines rank the entire eligible training catalog, excluding items a user has already rated. Ranking is evaluated with Precision@K, Recall@K, NDCG@K, MRR@K, hit rate and catalog coverage. Cohort and excluded-positive counts are reported so coverage restrictions remain visible. Future ratings are never passed to rankers; validation is the tuning fold and test is reserved for final comparison. A separate GitHub Actions job downloads data from GroupLens and publishes only aggregate metrics.
 
-See [protocol, commands, and limitations](docs/phase-9.md). The benchmark is an experimental development dataset; its scores are not production accuracy claims. Results will be recorded once the real-data workflow succeeds.
+See [protocol, commands, and limitations](docs/phase-9.md) and the [versioned baseline report](docs/evaluation/phase-9-baseline.json). The [successful benchmark](https://github.com/Voltrezzz/Cinemind/actions/runs/51593266685) processed 100,836 historical ratings on 9,742 movies (610 users). The strict final test cohort contained 29 warm users and 8,187 candidate movies. Popularity achieved NDCG@10 of 0.1007; genre affinity achieved 0.0213. This is a small-cohort offline baseline, **not** a production accuracy claim or evidence of improvement.
 
 ## Approved implementation roadmap
 
@@ -27,7 +27,7 @@ The next commits prioritize actual engineering over UI decorations. Planned item
 
 | Area | Selected work |
 | --- | --- |
-| Machine learning | A3 evaluation framework (implemented, real run pending); A2 collaborative filtering; A4 matrix factorization; A1 hybrid ranking; A5 learning to rank. |
+| Machine learning | A3 evaluation framework (implemented and verified); A2 collaborative filtering; A4 matrix factorization; A1 hybrid ranking; A5 learning to rank. |
 | Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction. |
 | Backend | C1 incremental ingestion; C2 enriched catalog; C3 layered caching; C4 PostgreSQL optimization; C7 approximate nearest-neighbor benchmarking; C10 production backend when hosting is approved. Prioritize necessary reliability controls over architectural complexity. |
 | DSA | D1 top-k heap; D2 inverted index; D3 graph traversal; D6 group rank aggregation; D7 LRU caching when justified. Additional optimization work when measurable. |

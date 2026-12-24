@@ -5,7 +5,7 @@ import subprocess
 import unittest
 
 from cinemind.learning_to_rank import FEATURES, CONFIG, PairwiseTrainer, feature_vector, score, learned_ranker
-from cinemind.ranking_evaluation import Rating, Dataset, benchmark, temporal_split, calibrate_hybrid
+from cinemind.ranking_evaluation import Rating, Dataset, benchmark, temporal_split, calibrate_hybrid, train_ranker
 
 
 class LearningToRankTests(unittest.TestCase):
@@ -40,7 +40,7 @@ class LearningToRankTests(unittest.TestCase):
             trainer.fit()
         universe = set(range(1000))
         trainer.add_query(universe, {'popularity': {i: i / 1000 for i in universe}}, set(range(500)))
-        self.assertEqual(len(trainer.queries[0]), CONFIG['positive_limit'] * (CONFIG['hard_negatives'] + CONFIG['random_negatives']))
+        self.assertEqual(len(trainer.queries[0]), CONFIG['positive_limit'] * CONFIG['random_negatives'])
 
     def test_cold_start_ignores_learned_popularity_coefficient(self):
         self.assertEqual(score({'popularity': {1: .7}}, 1, [0, 0, 0, -1, 0, 0]), .7)
@@ -54,9 +54,11 @@ class LearningToRankTests(unittest.TestCase):
         split = temporal_split(rows)
         trainer = PairwiseTrainer()
         calibration = calibrate_hybrid(split.train, split.validation, genres, 3, trainer)
-        expected = trainer.fit()
+        expected = train_ranker(trainer, 3)
         report = benchmark(Dataset(genres, rows, {}, {}), 3)
         self.assertEqual(report['learning_to_rank'], expected)
+        self.assertTrue(all(w >= 0 for w in expected['coefficients'][:4]))
+        self.assertGreater(expected['earlier_window_diagnostic']['validation_queries'],0)
         self.assertEqual(calibration['windows'][-1]['label_end_exclusive'], max(r.timestamp for r in split.validation)+1)
         self.assertNotIn('learning_to_rank', report['folds']['validation']['models'])
         self.assertIn('learning_to_rank', report['folds']['test']['models'])

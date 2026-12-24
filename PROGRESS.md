@@ -182,4 +182,6 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Freeze coefficients before final test; compare on the same complete candidate cohort, without reporting training-window scores as independent learned-model validation.
 - [x] Export only aggregate coefficients/diagnostics and serve browser-local experimental inference alongside the default hybrid, with popularity cold start, recommendation reasons and seen-title exclusion.
 - [x] Add numerical parity, leakage-invariance, learning objective and browser tests; write [technical guide](docs/phase-13.md).
-- [ ] Verify pinned MovieLens benchmark, live catalog deployment and record aggregate results.
+- [x] Record failed v1 benchmark ([run 51606500585](https://github.com/Voltrezzz/Cinemind/actions/runs/51606500585), [report](docs/evaluation/phase-13-ltr-v1.json)): objective reduced but NDCG@10 0.0000. The v1 test/release workflow passed implementation smoke checks, not ranking quality. Default hybrid unchanged.
+- [x] Revise contrast sampling to uniform, constrain signal coefficients to nonnegative, add independent earlier-to-last pre-test diagnostic; preserve v1 and mark test reuse exploratory.
+- [ ] Verify v2 pinned MovieLens benchmark, live catalog deployment and record aggregate results.

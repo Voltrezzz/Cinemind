@@ -19,7 +19,7 @@ from typing import Callable
 from .collaborative import ItemCollaborative, MIN_SUPPORT, SHRINKAGE
 from .matrix_factorization import MatrixFactorization, MFConfig, FOLD_IN_REGULARIZATION
 from .hybrid import HybridScorer, CHANNELS, WEIGHT_GRID, EDGE_LIMIT
-from .learning_to_rank import PairwiseTrainer, learned_ranker
+from .learning_to_rank import PairwiseTrainer, learned_ranker, feature_vector, dot
 
 
 @dataclass(frozen=True)
@@ -239,7 +239,7 @@ def calibrate_hybrid(train: tuple[Rating, ...], validation: tuple[Rating, ...], 
         for case in fold.cases:
             unseen, features = scorer.features(case.history)
             if pairwise_trainer is not None:
-                pairwise_trainer.add_query(unseen, features, case.relevant)
+                pairwise_trainer.add_query(unseen, features, case.relevant, last_window=(end == cuts[-1]))
             for i, weights in enumerate(WEIGHT_GRID):
                 ranked = scorer.rank_features(unseen, features, weights, k)
                 totals[i] += ranking_metrics(ranked, case.relevant, k)['ndcg']
@@ -255,11 +255,39 @@ def calibrate_hybrid(train: tuple[Rating, ...], validation: tuple[Rating, ...], 
                        for weights, score in zip(WEIGHT_GRID, means)]}
 
 
+def train_ranker(trainer: PairwiseTrainer, k: int = 10) -> dict:
+    """Diagnose an earlier-window head on the last pre-test window, then refit.
+
+    Neither the diagnostic nor the final coefficients access final-test labels.
+    The diagnostic is not used to select hyperparameters.
+    """
+    from heapq import nsmallest
+    diagnostic = None
+    if trainer.earlier_queries and trainer.holdout:
+        earlier = trainer.fit(earlier_only=True)
+        sums = Counter()
+        pop_sums = Counter()
+        for unseen, features, relevant in trainer.holdout:
+            pop = features['popularity']
+            personalized = any(features.get(c) for c in CHANNELS[:-1])
+            scores = {m: dot(earlier['coefficients'], feature_vector(features, m)) if personalized else pop[m]
+                      for m in unseen}
+            rank = nsmallest(k, unseen, key=lambda m: (-scores[m], -pop[m], m))
+            baseline = nsmallest(k, unseen, key=lambda m: (-pop[m], m))
+            sums.update(ranking_metrics(rank, relevant, k))
+            pop_sums.update(ranking_metrics(baseline, relevant, k))
+        diagnostic = {'training_queries': earlier['training_queries'], 'training_pairs': earlier['training_pairs'],
+                      'validation_queries': len(trainer.holdout), 'k': k,
+                      'mean_metrics': {name: v / len(trainer.holdout) for name, v in sums.items()},
+                      'popularity_metrics': {name: v / len(trainer.holdout) for name, v in pop_sums.items()}}
+    return {**trainer.fit(), 'earlier_window_diagnostic': diagnostic}
+
+
 def benchmark(dataset: Dataset, k: int = 10) -> dict:
     split = temporal_split(dataset.ratings)
     trainer = PairwiseTrainer()
     calibration = calibrate_hybrid(split.train, split.validation, dataset.genres, k, trainer)
-    learned = trainer.fit()
+    learned = train_ranker(trainer, k)
     weights = tuple(calibration['selected_weights'][channel] for channel in CHANNELS)
     results = {}
     for name, history, labels in [('validation', split.train, split.validation),

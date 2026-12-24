@@ -43,9 +43,10 @@ def main(url):
     assert all(w > 0 for w in hybrid["weights"].values()) and abs(sum(hybrid["weights"].values()) - 1) < 1e-9
     assert hybrid["calibration"]["selected_weights"] == hybrid["weights"] and hybrid["calibration"]["queries"] > 0
     learned = data["learning_to_rank"]
-    assert learned["method"] == "pairwise-logistic-ltr-v1" and learned["file_sha256"] == hybrid["file_sha256"]
+    assert learned["method"] == "monotone-pairwise-ltr-v2" and learned["file_sha256"] == hybrid["file_sha256"]
     assert learned["features"] == ["content", "collaborative", "matrix", "popularity", "collaborative_supported", "matrix_supported"]
     assert len(learned["coefficients"]) == 6 and all(isfinite(w) for w in learned["coefficients"])
+    assert all(w >= 0 for w in learned["coefficients"][:4])
     assert 0 < learned["training_queries"] <= hybrid["calibration"]["queries"] and learned["training_pairs"] > 0
     assert 0 <= learned["final_objective"] < learned["initial_objective"]
     assert model["hybrid_edge_limit"] == 64

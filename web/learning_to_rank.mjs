@@ -1,13 +1,13 @@
 import {CHANNELS, hybridAvailable, hybridFeatures} from './hybrid.mjs';
 
 export const FEATURES=[...CHANNELS,'collaborative_supported','matrix_supported'];
-export const METHOD='pairwise-logistic-ltr-v1';
+export const METHOD='monotone-pairwise-ltr-v2';
 
 export function learnedAvailable(data){
   const model=data.learning_to_rank;
   return hybridAvailable(data)&&model?.method===METHOD&&Array.isArray(model.features)&&
     model.features.length===FEATURES.length&&FEATURES.every((name,i)=>name===model.features[i])&&
-    Array.isArray(model.coefficients)&&model.coefficients.length===FEATURES.length&&model.coefficients.every(Number.isFinite)&&
+    Array.isArray(model.coefficients)&&model.coefficients.length===FEATURES.length&&model.coefficients.every(Number.isFinite)&&model.coefficients.slice(0,4).every(w=>w>=0)&&
     Number.isInteger(model.training_pairs)&&model.training_pairs>0;
 }
 

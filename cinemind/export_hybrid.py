@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from .hybrid import METHOD, EDGE_LIMIT
-from .ranking_evaluation import load_dataset, temporal_split, calibrate_hybrid
+from .ranking_evaluation import load_dataset, temporal_split, calibrate_hybrid, train_ranker
 from .learning_to_rank import PairwiseTrainer
 
 
@@ -25,7 +25,7 @@ def main():
     # against test labels. Production item parameters were fitted separately.
     trainer = PairwiseTrainer()
     calibration = calibrate_hybrid(split.train, split.validation, dataset.genres, pairwise_trainer=trainer)
-    learned = trainer.fit()
+    learned = train_ranker(trainer)
     data['hybrid'] = {'method': METHOD, 'source': args.origin, 'file_sha256': dataset.hashes,
                       'weights': calibration['selected_weights'], 'calibration': calibration,
                       'edge_limit': EDGE_LIMIT, 'license': 'movielens-license.txt', 'noncommercial_only': True}

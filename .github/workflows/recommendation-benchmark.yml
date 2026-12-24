@@ -24,13 +24,36 @@ jobs:
       - name: Test the evaluation protocol
         run: python -m unittest discover -s tests -p 'test_ranking_evaluation.py' -v
       - name: Retrieve MovieLens development data from GroupLens
+        id: upstream
+        continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/movielens"
           curl --fail --location --retry 3 --max-time 120 https://files.grouplens.org/datasets/movielens/ml-latest-small.zip -o "$RUNNER_TEMP/movielens/dataset.zip"
           unzip -q "$RUNNER_TEMP/movielens/dataset.zip" -d "$RUNNER_TEMP/movielens"
+          echo "DATASET_DIR=$RUNNER_TEMP/movielens/ml-latest-small" >> "$GITHUB_ENV"
+          echo 'DATASET_ORIGIN=official GroupLens archive' >> "$GITHUB_ENV"
+      - name: Fall back to a pinned GitHub mirror with original license
+        if: steps.upstream.outcome == 'failure'
+        uses: actions/checkout@v4
+        with:
+          repository: andres-alcala-gtz/movielens
+          ref: 8837c5aba46d0f0d2d86ddcbf79a1f8ad1f70e4c
+          path: build/movielens-mirror
+          persist-credentials: false
+          sparse-checkout: |
+            /README.txt
+            /ratings.csv
+            /movies.csv
+            /links.csv
+          sparse-checkout-cone-mode: false
+      - name: Record pinned fallback provenance
+        if: steps.upstream.outcome == 'failure'
+        run: |
+          echo "DATASET_DIR=$GITHUB_WORKSPACE/build/movielens-mirror" >> "$GITHUB_ENV"
+          echo 'DATASET_ORIGIN=andres-alcala-gtz/movielens@8837c5aba46d0f0d2d86ddcbf79a1f8ad1f70e4c (mirror)' >> "$GITHUB_ENV"
       - name: Evaluate real historical ratings
         run: |
-          python -m cinemind.ranking_evaluation --dataset "$RUNNER_TEMP/movielens/ml-latest-small" --output build/evaluation/report.json --k 10
+          python -m cinemind.ranking_evaluation --dataset "$DATASET_DIR" --origin "$DATASET_ORIGIN" --output build/evaluation/report.json --k 10
           echo '## MovieLens offline evaluation (aggregate)' >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
           cat build/evaluation/report.json >> "$GITHUB_STEP_SUMMARY"

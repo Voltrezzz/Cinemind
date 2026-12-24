@@ -227,9 +227,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dataset', type=Path, required=True, help='Extracted MovieLens development dataset')
     parser.add_argument('--output', type=Path, required=True, help='Aggregate JSON report (no raw ratings)')
+    parser.add_argument('--origin', default='local CSV input', help='Archive or immutable mirror source description')
     parser.add_argument('--k', type=int, default=10, choices=range(1, 101))
     args = parser.parse_args()
     report = benchmark(load_dataset(args.dataset), args.k)
+    report['source'] = args.origin
     args.output.parent.mkdir(parents=True, exist_ok=True)
     result = json.dumps(report, indent=2, sort_keys=True)
     args.output.write_text(result + '\n', encoding='utf-8')

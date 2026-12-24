@@ -12,7 +12,7 @@ Download `ml-latest-small.zip` from [GroupLens](https://files.grouplens.org/data
 uv run --no-project python -m cinemind.ranking_evaluation --dataset data/ml-latest-small --output build/evaluation/report.json --k 10
 ```
 
-In GitHub Actions, the **Recommendation evaluation** workflow downloads the official archive and uploads the aggregate report (not the source data). No TMDB token is needed for this offline experiment.
+In GitHub Actions, the **Recommendation evaluation** workflow attempts the official archive and uploads the aggregate report (not the source data). If the upstream download fails (including TLS verification), it uses a [pinned GitHub mirror with the original usage license](https://github.com/andres-alcala-gtz/movielens/tree/8837c5aba46d0f0d2d86ddcbf79a1f8ad1f70e4c). Only CSVs and the license are read; no supplied code is executed. The report records the selected source and file hashes; the mirror is not assumed byte-identical to the current upstream archive. No TMDB token is needed for this offline experiment.
 
 ## Protocol
 

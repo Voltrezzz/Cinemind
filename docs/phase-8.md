@@ -58,6 +58,7 @@ Open `http://127.0.0.1:8000/` or inspect `/api/health` and `/docs`. Stop with `d
 
 ## Validation and rollback
 
+- [Verified release run 51583437992](https://github.com/Voltrezzz/Cinemind/actions/runs/51583437992) passed all 52 Python tests, 10 JavaScript tests, both React builds, the Docker image build, both Chromium smoke flows and GitHub Pages deployment. [Browser screenshots artifact](https://github.com/Voltrezzz/Cinemind/actions/runs/51583437992/artifacts/17767101709) is available for seven days. These checks use only fictional fixtures; live TMDB ingestion was verified separately in Phase 6.
 - [Actions runs](https://github.com/Voltrezzz/Cinemind/actions) report tests, build and deployment status, with browser screenshots attached when available.
 - The browser smoke checks catalog rendering, title search, details, percentage explanations, stars, watchlist persistence, personalized ranking, account registration/sign-out on the isolated full-app container, and mobile overflow. The static browser must make no `/api/` calls.
 - Failed tests prevent deployment. Keep the previous working site live; to roll back, revert the identified bad commit in Git or re-run a known-good deployment workflow. Do not roll back a database schema blindly: back up first and test migrations against a copy.

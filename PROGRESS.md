@@ -122,5 +122,5 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Author fixture-only test-gated React demo deployment, container build with explicit build-context allowlist, persistent volume and non-root runtime.
 - [x] Add Chromium browser integration checks for the demo subpath and isolated full app, with desktop and mobile screenshots.
 - [x] Document both deployment modes, architecture, local container usage, rollback and remaining production prerequisites.
-- [ ] Verify CI container and browser checks and the resulting public Pages deployment.
+- [x] Verify CI container and browser checks and successful public Pages deployment in [run 51583437992](https://github.com/Voltrezzz/Cinemind/actions/runs/51583437992): all 52 Python tests, 10 JS tests, both React builds, full container build, and demo/full Chromium smoke checks passed. The first run's startup health check failed on a connection reset; commit `b28f285` fixed the readiness retry.
 - [ ] Production hosting of the real TMDB-backed app, PostgreSQL validation, actual semantic inference, independent relevance evaluation and security review remain separate work.

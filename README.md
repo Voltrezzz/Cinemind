@@ -6,6 +6,8 @@ Cinemind is a portfolio project that develops from a searchable movie catalog in
 
 [Open public Cinemind](https://voltrezzz.github.io/Cinemind/) · [CI/CD runs](https://github.com/Voltrezzz/Cinemind/actions) · [Architecture and deployment guide](docs/phase-8.md) · [Real TMDB catalog publishing](docs/tmdb-pages.md)
 
+**For recruiters:** [Engineering features, algorithms, evidence and roadmap](FEATURES.md). This is the technical feature inventory behind the public interface; it distinguishes completed implementations from planned work.
+
 ## Phase 1
 
 - Import real movie metadata from TMDB (discover or title search).

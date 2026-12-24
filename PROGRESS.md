@@ -130,5 +130,14 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Add a separate real-catalog build with compact fitted vectors, browser rankings, real IDs and isolated persistent browser preferences.
 - [x] Import real provider records using a private Actions secret in a temporary SQLite database; export only public metadata and normalized recommendation vectors. Schedule weekly catalog refreshes.
 - [x] Verify local browser/Python recommendation parity and reject empty/fictional exports.
-- [ ] Verify live Actions secret, successful TMDB import, real-catalog browser smoke checks and Pages deployment.
+- [x] Verify live Actions secret, successful TMDB import (635 real movies), real-catalog browser smoke checks and Pages deployment in [run 51586067486](https://github.com/Voltrezzz/Cinemind/actions/runs/51586067486). The live website was refreshed and verified with real movie details and similarity percentages.
 - The user selected GitHub Pages for now. Public cross-device accounts and a hosted SQL server are not part of this release.
+
+## Phase 9: real-world recommendation evaluation
+
+- [x] Add MovieLens CSV validation and input fingerprints, global temporal train/validation/test split, warm-user cohorts and full unseen-candidate ranking.
+- [x] Implement popularity and signed genre-affinity baselines plus Precision@K, Recall@K, NDCG@K, MRR@K, hit rate and catalog coverage.
+- [x] Add protocol unit tests and independent real-data evaluation workflow; only aggregate metrics are exported.
+- [x] Add [recruiter-facing engineering inventory](FEATURES.md) and [evaluation protocol](docs/phase-9.md).
+- [ ] Verify real MovieLens benchmark in GitHub Actions and record observed results.
+- Next: collaborative filtering, then matrix factorization, hybrid ranking and learning to rank using the same evaluation protocol.

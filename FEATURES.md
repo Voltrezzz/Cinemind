@@ -1,0 +1,38 @@
+# Cinemind — engineering features
+
+Cinemind is a real TMDB-backed discovery site and a software engineering portfolio project. This document describes the implementation behind the interface, separates verified functionality from planned work, and supplies reproducible evidence. It is maintained with each implementation commit.
+
+## Implemented foundations
+
+| Capability | Implementation | Verification |
+| --- | --- | --- |
+| Real movie catalog | TMDB API → temporary SQLite → metadata and sparse vectors → static artifact on Pages; token is confined to GitHub Actions. | [Real catalog release](https://github.com/Voltrezzz/Cinemind/actions/runs/51586067486): 635 records at release time. |
+| Content recommendation | Sparse TF-IDF with genre features, cosine ranking, and feature-overlap evidence. | Python/JavaScript ranking parity and browser integration tests. |
+| Semantic search | Optional Sentence Transformer/FAISS backend and quantized browser encoder. | Adapter tests; independent real-model retrieval quality is not yet established. |
+| Personalization | Signed content preferences and popularity priors, five-star feedback and watchlist. | User isolation in local API tests; browser-local preferences on Pages. This is not collaborative filtering yet. |
+| Application architecture | React/TypeScript frontend, FastAPI, relational SQLite/PostgreSQL adapter, cached model fitting, Docker. | CI typecheck, builds, HTTP and browser checks; PostgreSQL production deployment remains pending. |
+| Release automation | Test-gated GitHub Pages build and weekly TMDB refresh. | [Successful deployment](https://github.com/Voltrezzz/Cinemind/actions/runs/51586067486). |
+
+## Phase 9 — historical recommendation evaluation (A3)
+
+**Problem:** The existing fictional smoke benchmark verifies implementation behavior but cannot substantiate recommendation quality on human preferences.
+
+**Implementation:** `cinemind/ranking_evaluation.py` loads official MovieLens development CSVs, validates IDs and rating data, fingerprints the input files and constructs chronological training, validation and test folds. Popularity and signed genre-affinity baselines rank the entire eligible training catalog, excluding items a user has already rated. Ranking is evaluated with Precision@K, Recall@K, NDCG@K, MRR@K, hit rate and catalog coverage. Cohort and excluded-positive counts are reported so coverage restrictions remain visible. Future ratings are never passed to rankers; validation is the tuning fold and test is reserved for final comparison. A separate GitHub Actions job downloads data from GroupLens and publishes only aggregate metrics.
+
+See [protocol, commands, and limitations](docs/phase-9.md). The benchmark is an experimental development dataset; its scores are not production accuracy claims. Results will be recorded once the real-data workflow succeeds.
+
+## Approved implementation roadmap
+
+The next commits prioritize actual engineering over UI decorations. Planned items below are **not yet implemented**, even if an earlier basic version exists.
+
+| Area | Selected work |
+| --- | --- |
+| Machine learning | A3 evaluation framework (implemented, real run pending); A2 collaborative filtering; A4 matrix factorization; A1 hybrid ranking; A5 learning to rank. |
+| Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction. |
+| Backend | C1 incremental ingestion; C2 enriched catalog; C3 layered caching; C4 PostgreSQL optimization; C7 approximate nearest-neighbor benchmarking; C10 production backend when hosting is approved. Prioritize necessary reliability controls over architectural complexity. |
+| DSA | D1 top-k heap; D2 inverted index; D3 graph traversal; D6 group rank aggregation; D7 LRU caching when justified. Additional optimization work when measurable. |
+| Engineering | E1 load tests; E5 versioned dataset/model evidence; E2 decision records; E3 migrations and E4 security checks as needed. |
+
+## Recruiter verification
+
+Start with the [live site](https://voltrezzz.github.io/Cinemind/), then inspect the source, [CI runs](https://github.com/Voltrezzz/Cinemind/actions), [development checkpoints](PROGRESS.md), and linked technical guides. The visible Pages application is a static snapshot with local preferences; it does not host a live Python service or persistent cross-device accounts. Future backend deployment requires a separately approved host.

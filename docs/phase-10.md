@@ -25,9 +25,19 @@ For viewer-based offline ranking, accumulate `((rating - 3) / 2) * association` 
 
 The GitHub Pages implementation is batch-trained and browser-read-only. The local FastAPI interface remains content-based, and browser preferences do not become shared training data. Phase 12 will integrate the collaborative signal with content ranking; live collaborative learning would require consent, a persistent backend and sufficient interactions.
 
+[Release verification](https://github.com/Voltrezzz/Cinemind/actions/runs/51594828027): 635 real TMDB records, 226 unambiguous MovieLens mappings, and 190 catalog movies with at least one supported audience association. Chromium verified the actual aggregate section, license link and recommended-film navigation; the release completed successfully. Coverage is not universal: titles without enough historical overlap do not display audience matches.
+
 ## Evaluation
 
-The [chronological benchmark](phase-9.md) applies the same candidate universe, metrics and eligibility rules to all three rankers. Parameters (positive threshold 4, five shared users, shrinkage 10) are fixed before test inspection. CI downloads the very same pinned mirror revision used for Phase 9 and includes checksums. Real-data results and deployment coverage will be recorded once CI succeeds. Do not interpret a small warm-user test as general satisfaction accuracy.
+The [chronological benchmark](phase-9.md) applies the same candidate universe, metrics and eligibility rules to all three rankers. Parameters (positive threshold 4, five shared users, shrinkage 10) were fixed before test inspection. CI downloaded the very same pinned mirror revision used for Phase 9 and verified identical input fingerprints. [Successful benchmark run](https://github.com/Voltrezzz/Cinemind/actions/runs/51594828149) · [Versioned aggregate report](evaluation/phase-10-collaborative.json).
+
+| Test ranker | Precision@10 | Recall@10 | NDCG@10 | MRR@10 | Hit rate@10 | Coverage |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Popularity | 0.0862 | 0.0441 | 0.1007 | 0.1425 | 0.2414 | 0.0081 |
+| Genre affinity | 0.0172 | 0.0010 | 0.0213 | 0.0431 | 0.0690 | 0.0209 |
+| Item collaborative | 0.1276 | 0.0506 | 0.1321 | 0.2139 | 0.4483 | 0.0126 |
+
+Collaborative filtering improves offline NDCG@10 by approximately 31.2% relative to the popularity baseline on this fixed 29-user test cohort; validation has 14 eligible users and NDCG@10 of 0.2301 for collaborative versus 0.0839 for popularity. These are measured exploratory results, not representative production accuracy or statistical significance. The earlier plan to extend pre-test coverage with rolling chronological validation remains important for learned ranking.
 
 ## Tests
 

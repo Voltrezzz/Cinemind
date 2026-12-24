@@ -23,7 +23,9 @@ See [protocol, commands, and limitations](docs/phase-9.md) and the [versioned ba
 
 ## Phase 10 — item-item collaborative filtering (A2)
 
-Compute shrinkage-regularized cosine similarity of positive audience interaction sets, using a sparse user/item posting index, minimum shared-user support, a bounded association cache and a top-K heap for signed personal preference ranking. Fit only on historical folds for offline evaluation. For the public site, train separately on the pinned MovieLens snapshot, map unambiguous movie IDs to TMDB and publish only supported aggregate item associations. The **Often liked together** section does not substitute fictional results for unmatched movies. Source attribution and the MovieLens data license accompany the transformed data. See [implementation guide](docs/phase-10.md). Real-data benchmark and deployment verification pending.
+Compute shrinkage-regularized cosine similarity of positive audience interaction sets, using a sparse user/item posting index, minimum shared-user support, a bounded association cache and a top-K heap for signed personal preference ranking. Fit only on historical folds for offline evaluation. For the public site, train separately on the pinned MovieLens snapshot, map unambiguous movie IDs to TMDB and publish only supported aggregate item associations. The **Often liked together** section does not substitute fictional results for unmatched movies. Source attribution and the MovieLens data license accompany the transformed data.
+
+**Verified result:** test NDCG@10 increased from 0.1007 (popularity) to 0.1321 (item collaborative), a 31.2% relative improvement on a 29-user warm offline test cohort with 8,187 candidate movies. The [verified production release](https://github.com/Voltrezzz/Cinemind/actions/runs/51594828027) supported 190 of 226 mapped TMDB movies (635 total), and passed 66 Python and 11 JavaScript tests plus real-catalog Chromium coverage. See [implementation guide](docs/phase-10.md) and [versioned evaluation report](docs/evaluation/phase-10-collaborative.json). This is an exploratory benchmark, not proof of production-wide relevance improvement.
 
 ## Approved implementation roadmap
 
@@ -31,7 +33,7 @@ The next commits prioritize actual engineering over UI decorations. Planned item
 
 | Area | Selected work |
 | --- | --- |
-| Machine learning | A3 evaluation framework (implemented and verified); A2 collaborative filtering (implementation pending CI verification); A4 matrix factorization; A1 hybrid ranking; A5 learning to rank. |
+| Machine learning | A3 evaluation framework and A2 collaborative filtering (implemented and verified); A4 matrix factorization; A1 hybrid ranking; A5 learning to rank. |
 | Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction. |
 | Backend | C1 incremental ingestion; C2 enriched catalog; C3 layered caching; C4 PostgreSQL optimization; C7 approximate nearest-neighbor benchmarking; C10 production backend when hosting is approved. Prioritize necessary reliability controls over architectural complexity. |
 | DSA | D1 top-k heap; D2 inverted index; D3 graph traversal; D6 group rank aggregation; D7 LRU caching when justified. Additional optimization work when measurable. |

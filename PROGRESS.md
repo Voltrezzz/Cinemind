@@ -150,5 +150,6 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Attach aggregate item relationships to real TMDB catalog through unambiguous ID mapping; publish no raw interactions, distribute dataset license and attribution.
 - [x] Add audience recommendations to the real catalog dialog, without mixing them into the metadata ranker or substituting fake relationships.
 - [x] Add backend, browser adapter and real catalog smoke tests plus technical feature documentation.
-- [ ] Verify real benchmark and public catalog deployment in CI; record results and coverage.
+- [x] Verify real benchmark in [run 51594828149](https://github.com/Voltrezzz/Cinemind/actions/runs/51594828149): identical Phase 9 dataset checksums, NDCG@10 0.1321 versus 0.1007 popularity (31.2% relative improvement; 29 eligible test users). [Aggregate report](docs/evaluation/phase-10-collaborative.json).
+- [x] Verify public catalog deployment in [run 51594828027](https://github.com/Voltrezzz/Cinemind/actions/runs/51594828027): 66 Python tests, 11 JavaScript tests, builds and browser smoke passed; 635 TMDB movies, 226 mapped and 190 with supported associations.
 - Next: matrix factorization.

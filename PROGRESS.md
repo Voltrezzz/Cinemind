@@ -172,5 +172,6 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Export up to 64 high-support co-like edges per mapped movie and selected aggregate calibration metadata; fit production item parameters separately.
 - [x] Make hybrid the default public For you mode with signal explanations and content/latent alternatives; browser preferences remain local.
 - [x] Add Python/JavaScript fusion parity, synthetic recommendation tests, temporal calibration tests and real-catalog browser smoke; document proxy differences and limitations.
-- [ ] Verify real benchmark and release; record measured weights/results.
+- [x] Verify real benchmark in [run 51603542104](https://github.com/Voltrezzz/Cinemind/actions/runs/51603542104): 58 pre-test user-window queries in three windows selected 0.10 content, 0.75 collaborative, 0.05 matrix, 0.10 popularity; final test NDCG@10 0.1366 versus 0.1321 collaborative and 0.1007 popularity (29-user cohort). [Versioned report](docs/evaluation/phase-12-hybrid.json).
+- [x] Verify real catalog in [run 51603541912](https://github.com/Voltrezzz/Cinemind/actions/runs/51603541912): independent pre-test calibration produced the same weights; 634 TMDB movies, 190 supported co-like and 198 supported latent factors, 74 Python and 14 JS tests plus real browser checks passed.
 - Next: learning to rank.

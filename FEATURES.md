@@ -35,7 +35,9 @@ Implement biased explicit-rating factorization from scratch using deterministic 
 
 ## Phase 12 — validation-calibrated hybrid ranking (A1)
 
-Fuse four bounded, normalized signals (content similarity, co-like relationships, latent factor predictions, and popularity). Three rolling chronological pre-test windows select among seven predeclared positive weight vectors using NDCG@10; final test labels cannot enter calibration. Availability-aware normalization preserves partially mapped catalog titles, cold start defaults to popularity, and seen titles are excluded. The Python benchmark and browser share fusion semantics; publicly the default **For you → Hybrid recommendations** mode uses real TMDB content and exported MovieLens model artifacts without uploading personal data. See [engineering guide](docs/phase-12.md); real benchmark and deployment verification pending.
+Fuse four bounded, normalized signals (content similarity, co-like relationships, latent factor predictions, and popularity). Three rolling chronological pre-test windows select among seven predeclared positive weight vectors using NDCG@10; final test labels cannot enter calibration. Availability-aware normalization preserves partially mapped catalog titles, cold start defaults to popularity, and seen titles are excluded. The Python benchmark and browser share fusion semantics; publicly the default **For you → Hybrid recommendations** mode uses real TMDB content and exported MovieLens model artifacts without uploading personal data.
+
+**Verified result:** 58 pre-test user-window queries selected 10% content, 75% collaborative, 5% latent and 10% popularity weights; the frozen hybrid achieved test NDCG@10 of 0.1366 versus 0.1321 collaborative and 0.1007 popularity (3.4% and 35.7% relative improvements respectively on the 29-user test cohort). The [release workflow](https://github.com/Voltrezzz/Cinemind/actions/runs/51603541912) independently selected the same weights, processed 634 real TMDB movies, and passed 74 Python, 14 JavaScript and Chromium integration tests. These are offline proxy metrics, not evidence of production-wide relevance or statistical significance. See [engineering guide](docs/phase-12.md) and [aggregate report](docs/evaluation/phase-12-hybrid.json).
 
 ## Approved implementation roadmap
 
@@ -43,7 +45,7 @@ The next commits prioritize actual engineering over UI decorations. Planned item
 
 | Area | Selected work |
 | --- | --- |
-| Machine learning | A3 evaluation framework, A2 collaborative filtering and A4 matrix factorization (implemented and verified); A1 hybrid ranking (implementation pending CI verification); A5 learning to rank. |
+| Machine learning | A3 evaluation framework, A2 collaborative filtering, A4 matrix factorization and A1 hybrid ranking (implemented and verified); A5 learning to rank. |
 | Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction. |
 | Backend | C1 incremental ingestion; C2 enriched catalog; C3 layered caching; C4 PostgreSQL optimization; C7 approximate nearest-neighbor benchmarking; C10 production backend when hosting is approved. Prioritize necessary reliability controls over architectural complexity. |
 | DSA | D1 top-k heap; D2 inverted index; D3 graph traversal; D6 group rank aggregation; D7 LRU caching when justified. Additional optimization work when measurable. |

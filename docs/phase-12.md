@@ -25,4 +25,19 @@ The global ~70/15/15 chronological split from Phase 9 is unchanged. Divide the p
 
 The offline corpus has MovieLens genre labels and historical rating counts, whereas the static TMDB catalog uses plot/genre TF-IDF and TMDB vote counts. Offline co-like edges are truncated to 64 per seed over the historical candidate universe; public edges are computed within the mapped TMDB subset. The normalization, feature-availability logic, bounded edge limit, selected weights and fusion are shared; dataset coverage, item metadata and candidate universes differ. Consequently the offline metrics validate the protocol and proxy hybrid, not the exact production ranking on all TMDB movies. The legacy local FastAPI server remains content-based until model serving is implemented.
 
-The default real-catalog **For you → Hybrid recommendations** option retains Content taste and Learned audience taste for comparison. Test signed and tie-aware normalization, global channel abstention, per-candidate neutral missing evidence, validation-only selection and deterministic cross-runtime numerical parity. Real Chromium smoke verifies cold start, existing content/latent modes, hybrid ranking after actual ratings, seen-item exclusion, license attribution and mobile layout. Results will be documented after CI.
+The default real-catalog **For you → Hybrid recommendations** option retains Content taste and Learned audience taste for comparison. Test signed and tie-aware normalization, global channel abstention, per-candidate neutral missing evidence, validation-only selection and deterministic cross-runtime numerical parity. Real Chromium smoke verifies cold start, existing content/latent modes, hybrid ranking after actual ratings, seen-item exclusion, license attribution and mobile layout.
+
+## Measured benchmark results
+
+[Successful real benchmark](https://github.com/Voltrezzz/Cinemind/actions/runs/51603542104) · [Versioned JSON report](evaluation/phase-12-hybrid.json). The same dataset hashes and 29-user final test cohort as earlier phases were used. Rolling calibration evaluated 22, 22 and 14 eligible user-window cases (58 queries total, not necessarily distinct users). Its best fixed weight vector achieved pre-test mean NDCG@10 0.2088: content 0.10, item collaborative 0.75, matrix 0.05, popularity 0.10. No final test metric was used for this selection.
+
+| Ranker (fixed final test) | Precision@10 | Recall@10 | NDCG@10 | MRR@10 | Hit rate@10 | Coverage |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Popularity | 0.0862 | 0.0441 | 0.1007 | 0.1425 | 0.2414 | 0.0081 |
+| Item collaborative | 0.1276 | 0.0506 | 0.1321 | 0.2139 | 0.4483 | 0.0126 |
+| Matrix fold-in | 0.0828 | 0.0152 | 0.0862 | 0.1440 | 0.3103 | 0.0175 |
+| Hybrid (frozen) | 0.1310 | 0.0515 | 0.1366 | 0.2199 | 0.4483 | 0.0131 |
+
+The hybrid improved offline NDCG@10 by about 3.4% relative to the existing collaborative ranker and 35.7% relative to popularity, while hit rate remained identical to collaborative and coverage grew slightly. This small exploratory improvement is not established statistical significance, a production accuracy percentage, or proof that hybrid is universally superior. In the original validation window the hybrid scored 0.2235 versus 0.2301 for collaborative. The rolling pooled result is the selection objective, not an independently held-out metric.
+
+The [release verification](https://github.com/Voltrezzz/Cinemind/actions/runs/51603541912) independently derived the same weight vector without evaluating final-test labels. It produced 634 TMDB movies, 190 movies with supported co-like associations and 198 supported latent-factor movies, and passed 74 Python and 14 JavaScript tests, container and frontend builds, and real Chromium cold-start, post-rating hybrid, exclusion, attribution and mobile-layout checks.

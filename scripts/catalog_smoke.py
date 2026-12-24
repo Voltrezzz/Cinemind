@@ -36,6 +36,18 @@ def main(url):
         assert set(row) == {"bias", "vector", "rating_count"}
         assert len(row["vector"]) == matrix["config"]["factors"] and all(isfinite(x) for x in row["vector"])
         assert isfinite(row["bias"])
+    hybrid = data["hybrid"]
+    assert hybrid["method"] == "validation-weighted-hybrid-v1" and hybrid["edge_limit"] == 64
+    assert hybrid["file_sha256"] == matrix["file_sha256"] == model["file_sha256"]
+    assert set(hybrid["weights"]) == {"content", "collaborative", "matrix", "popularity"}
+    assert all(w > 0 for w in hybrid["weights"].values()) and abs(sum(hybrid["weights"].values()) - 1) < 1e-9
+    assert hybrid["calibration"]["selected_weights"] == hybrid["weights"] and hybrid["calibration"]["queries"] > 0
+    assert model["hybrid_edge_limit"] == 64
+    for seed, rows in model["hybrid_neighbors"].items():
+        assert int(seed) in catalog_ids and 0 < len(rows) <= 64
+        assert rows[:12] == model["neighbors"][seed]
+        assert len({row["movie_id"] for row in rows}) == len(rows)
+        assert all(row["movie_id"] in catalog_ids and row["movie_id"] != int(seed) and row["co_likes"] >= 5 and 0 < row["score"] <= 1 for row in rows)
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
@@ -46,6 +58,12 @@ def main(url):
         expect(page.get_by_text("Real TMDB movies", exact=False)).to_be_visible()
         expect(page.locator(".movie-card")).to_have_count(24)
         expect(page.get_by_role("button", name="Local viewer")).to_be_visible()
+        page.get_by_role("button", name="For you").click()
+        expect(page.get_by_role("combobox", name="Recommendation method")).to_have_value("hybrid")
+        expect(page.get_by_text("Popular films to start", exact=False)).to_be_visible()
+        expect(page.locator(".movie-card")).to_have_count(24)
+        page.get_by_role("button", name="Discover", exact=True).click()
+        expect(page.locator(".movie-card")).to_have_count(24)
         page.locator(".movie-card").first.click()
         dialog = page.get_by_role("dialog")
         expect(dialog.locator("#movie-title")).to_be_visible()
@@ -103,6 +121,13 @@ def main(url):
         for i in indices:
             expect(page.get_by_role("button", name=f"View {initial[i]['title']}", exact=True)).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Matrix results mobile width overflow"
+        page.get_by_role("combobox", name="Recommendation method").select_option("hybrid")
+        expect(page.get_by_text("Hybrid recommendations use", exact=False)).to_be_visible()
+        expect(page.locator(".movie-card")).to_have_count(24)
+        expect(page.get_by_text("MovieLens dataset license and attribution")).to_be_visible()
+        for i in indices:
+            expect(page.get_by_role("button", name=f"View {initial[i]['title']}", exact=True)).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Hybrid results mobile width overflow"
         assert not errors, errors
         assert not api_calls, "Static catalog unexpectedly called a private API"
         browser.close()

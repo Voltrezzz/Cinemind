@@ -18,6 +18,7 @@ from typing import Callable
 
 from .collaborative import ItemCollaborative, MIN_SUPPORT, SHRINKAGE
 from .matrix_factorization import MatrixFactorization, MFConfig, FOLD_IN_REGULARIZATION
+from .hybrid import HybridScorer, CHANNELS, WEIGHT_GRID, EDGE_LIMIT
 
 
 @dataclass(frozen=True)
@@ -204,14 +205,63 @@ def evaluate_ranker(fold: Fold, rank: Ranker, k: int) -> dict:
             'catalog_coverage': len(recommended) / len(fold.candidates)}
 
 
+def calibrate_hybrid(train: tuple[Rating, ...], validation: tuple[Rating, ...], genres, k: int = 10) -> dict:
+    """Three rolling, disjoint label windows strictly before the final test.
+
+    Each model is fitted using only ratings preceding its own window. Compute
+    the per-query feature table once; compare all fixed weights on it. Test
+    labels cannot enter this function through the benchmark or exporter.
+    """
+    if not train or not validation or max(r.timestamp for r in train) >= min(r.timestamp for r in validation):
+        raise ValueError('Need strictly chronological pre-test data')
+    times = sorted(r.timestamp for r in train)
+    cuts = sorted(set((times[int(len(times) * 4 / 7)], times[int(len(times) * 5.5 / 7)],
+                       min(r.timestamp for r in validation), max(r.timestamp for r in validation) + 1)))
+    pretest = train + validation
+    totals = [0.0] * len(WEIGHT_GRID)
+    queries = 0
+    windows = []
+    for start, end in zip(cuts, cuts[1:]):
+        history = tuple(r for r in pretest if r.timestamp < start)
+        labels = tuple(r for r in pretest if start <= r.timestamp < end)
+        if not history or not labels:
+            continue
+        fold = make_fold(history, labels)
+        windows.append({'label_start': start, 'label_end_exclusive': end, 'history_ratings': len(history),
+                        'heldout_ratings': len(labels), 'evaluated_users': len(fold.cases)})
+        if not fold.cases:
+            continue
+        item = ItemCollaborative(history, fold.candidates)
+        matrix = MatrixFactorization(history, fold.candidates)
+        scorer = HybridScorer(history, fold.candidates, genres, item, matrix)
+        for case in fold.cases:
+            unseen, features = scorer.features(case.history)
+            for i, weights in enumerate(WEIGHT_GRID):
+                ranked = scorer.rank_features(unseen, features, weights, k)
+                totals[i] += ranking_metrics(ranked, case.relevant, k)['ndcg']
+            queries += 1
+    if not queries:
+        raise ValueError('No eligible pre-test tuning queries')
+    means = [total / queries for total in totals]
+    selected = max(range(len(means)), key=lambda i: (means[i], -i))
+    return {'protocol': 'rolling-pretest-v1', 'k': k, 'channels': list(CHANNELS), 'queries': queries,
+            'windows': windows, 'selected_weights': dict(zip(CHANNELS, WEIGHT_GRID[selected])),
+            'selected_mean_ndcg': means[selected],
+            'trials': [{'weights': dict(zip(CHANNELS, weights)), 'mean_ndcg': score}
+                       for weights, score in zip(WEIGHT_GRID, means)]}
+
+
 def benchmark(dataset: Dataset, k: int = 10) -> dict:
     split = temporal_split(dataset.ratings)
+    calibration = calibrate_hybrid(split.train, split.validation, dataset.genres, k)
+    weights = tuple(calibration['selected_weights'][channel] for channel in CHANNELS)
     results = {}
     for name, history, labels in [('validation', split.train, split.validation),
                                   ('test', split.train + split.validation, split.test)]:
         fold = make_fold(history, labels)
         collaborative = ItemCollaborative(history, fold.candidates)
         factorization = MatrixFactorization(history, fold.candidates)
+        hybrid = HybridScorer(history, fold.candidates, dataset.genres, collaborative, factorization)
         results[name] = {'history_ratings': len(history), 'heldout_ratings': len(labels),
                          'candidate_movies': len(fold.candidates), 'heldout_users': fold.heldout_users,
                          'evaluated_users': len(fold.cases), 'heldout_positives': fold.heldout_positives,
@@ -221,7 +271,8 @@ def benchmark(dataset: Dataset, k: int = 10) -> dict:
                                                                                          dataset.genres), k),
                                     'item_collaborative': evaluate_ranker(fold, collaborative.rank, k),
                                     'matrix_factorization': evaluate_ranker(fold, factorization.rank, k),
-                                    'matrix_fold_in': evaluate_ranker(fold, factorization.rank_fold_in, k)},
+                                    'matrix_fold_in': evaluate_ranker(fold, factorization.rank_fold_in, k),
+                                    'hybrid': evaluate_ranker(fold, hybrid.ranker(weights), k)},
                          'matrix_training_rmse': {'initial': factorization.initial_rmse, 'final': factorization.final_rmse}}
     return {'protocol': 'global-temporal-v1', 'dataset': 'ml-latest-small development snapshot',
             'file_sha256': dataset.hashes, 'ratings': len(dataset.ratings), 'movies': len(dataset.genres),
@@ -229,6 +280,7 @@ def benchmark(dataset: Dataset, k: int = 10) -> dict:
             'k': k, 'positive_rating_at_least': 4.0, 'minimum_history_ratings': 5,
             'collaborative_parameters': {'minimum_pair_support': MIN_SUPPORT, 'shrinkage': SHRINKAGE},
             'matrix_parameters': {**asdict(MFConfig()), 'fold_in_regularization': FOLD_IN_REGULARIZATION},
+            'hybrid_calibration': calibration, 'hybrid_edge_limit': EDGE_LIMIT,
             'validation_start_utc': datetime.fromtimestamp(split.validation_start, timezone.utc).isoformat(),
             'test_start_utc': datetime.fromtimestamp(split.test_start, timezone.utc).isoformat(),
             'folds': results}

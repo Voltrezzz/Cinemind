@@ -7,9 +7,11 @@ on:
       - 'cinemind/ranking_evaluation.py'
       - 'cinemind/collaborative.py'
       - 'cinemind/matrix_factorization.py'
+      - 'cinemind/hybrid.py'
       - 'tests/test_ranking_evaluation.py'
       - 'tests/test_collaborative.py'
       - 'tests/test_matrix_factorization.py'
+      - 'tests/test_hybrid.py'
       - '.github/workflows/recommendation-benchmark.yml'
   workflow_dispatch:
 
@@ -30,6 +32,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_ranking_evaluation.py' -v
           python -m unittest discover -s tests -p 'test_collaborative.py' -v
           python -m unittest discover -s tests -p 'test_matrix_factorization.py' -v
+          python -m unittest discover -s tests -p 'test_hybrid.py' -v
       - name: Retrieve the same pinned MovieLens snapshot as Phase 9
         uses: actions/checkout@v4
         with:

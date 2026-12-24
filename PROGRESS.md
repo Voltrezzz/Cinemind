@@ -164,3 +164,13 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Verify independent benchmark in [run 51596464568](https://github.com/Voltrezzz/Cinemind/actions/runs/51596464568); fixed test NDCG@10 matrix factors 0.0183, fold-in 0.0862, collaborative 0.1321. Training RMSE 1.0316 → 0.7491; no ranking improvement claimed. [Aggregate report](docs/evaluation/phase-11-matrix.json).
 - [x] Verify real catalog build and browser checks in [run 51596464554](https://github.com/Voltrezzz/Cinemind/actions/runs/51596464554): 633 real TMDB movies, 198 covered by 16-dimensional item factors, 100,836 training ratings, 70 Python and 12 JS tests passed. On-device fold-in verified.
 - Next: multi-signal hybrid ranking.
+
+## Phase 12: validation-calibrated hybrid ranking
+
+- [x] Implement four-signal availability-aware score fusion, signed and tie-aware rank normalization, neutral missing evidence and popularity cold start.
+- [x] Implement three rolling pre-test validation windows and seven fixed weight trials using query-weighted NDCG, then evaluate frozen weights on the original final test.
+- [x] Export up to 64 high-support co-like edges per mapped movie and selected aggregate calibration metadata; fit production item parameters separately.
+- [x] Make hybrid the default public For you mode with signal explanations and content/latent alternatives; browser preferences remain local.
+- [x] Add Python/JavaScript fusion parity, synthetic recommendation tests, temporal calibration tests and real-catalog browser smoke; document proxy differences and limitations.
+- [ ] Verify real benchmark and release; record measured weights/results.
+- Next: learning to rank.

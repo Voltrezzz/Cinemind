@@ -63,10 +63,16 @@ export function fitMatrixProfile(data, preferences) {
 
 export function rankMatrix(data, preferences, limit=24) {
   if(!Number.isInteger(limit)||limit<1||limit>50)throw new Error('Invalid matrix ranking limit');
+  const result=matrixScores(data,preferences);
+  return {...result,items:result.items.slice(0,limit)};
+}
+
+// Full candidate predictions for the hybrid. Never truncate before fusion.
+export function matrixScores(data, preferences) {
   const {matchedRatings,profile}=fitMatrixProfile(data,preferences);
   if(!profile)return {matchedRatings,ready:false,items:[]};
   const items=[...validItems(data).values()].filter(item=>!preferences[item.movie.id]).map(item=>({
     movie:item.movie,score:data.matrix.mean+profile.bias+item.bias+dot(item.vector,profile.vector),ratingCount:item.rating_count,
-  })).filter(item=>Number.isFinite(item.score)).sort((a,b)=>b.score-a.score||b.ratingCount-a.ratingCount||a.movie.id-b.movie.id).slice(0,limit);
+  })).filter(item=>Number.isFinite(item.score)).sort((a,b)=>b.score-a.score||b.ratingCount-a.ratingCount||a.movie.id-b.movie.id);
   return {matchedRatings,ready:true,items};
 }

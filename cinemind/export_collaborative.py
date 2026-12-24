@@ -7,6 +7,7 @@ import shutil
 
 from .collaborative import ItemCollaborative, METHOD, POSITIVE, MIN_SUPPORT, SHRINKAGE
 from .ranking_evaluation import Dataset, load_dataset
+from .hybrid import EDGE_LIMIT
 
 
 def public_model(dataset: Dataset, tmdb_catalog_ids: set[int], origin: str) -> dict:
@@ -17,17 +18,20 @@ def public_model(dataset: Dataset, tmdb_catalog_ids: set[int], origin: str) -> d
                if tmdb in tmdb_catalog_ids and counts[tmdb] == 1}
     model = ItemCollaborative(dataset.ratings, frozenset(mapping))
     neighbors = {}
+    hybrid_neighbors = {}
     for movie, tmdb in sorted(mapping.items()):
         related = [{'movie_id': mapping[item.movie_id], 'score': round(item.score, 8),
-                    'co_likes': item.co_likes} for item in model.associations(movie)[:12]]
+                    'co_likes': item.co_likes} for item in model.associations(movie)[:EDGE_LIMIT]]
         if related:
-            neighbors[tmdb] = related
+            neighbors[tmdb] = related[:12]
+            hybrid_neighbors[tmdb] = related
     return {'method': METHOD, 'source': origin, 'file_sha256': dataset.hashes,
             'attribution': 'MovieLens — GroupLens Research, University of Minnesota (Harper & Konstan, 2015)',
             'license': 'movielens-license.txt', 'noncommercial_only': True,
             'positive_rating_at_least': POSITIVE, 'minimum_pair_support': MIN_SUPPORT,
             'shrinkage': SHRINKAGE, 'mapped_movies': len(mapping),
-            'covered_movies': len(neighbors), 'neighbors': neighbors}
+            'covered_movies': len(neighbors), 'neighbors': neighbors,
+            'hybrid_edge_limit': EDGE_LIMIT, 'hybrid_neighbors': hybrid_neighbors}
 
 
 def main() -> None:

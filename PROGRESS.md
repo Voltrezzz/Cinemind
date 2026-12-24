@@ -161,5 +161,6 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Export supported, unambiguous TMDB item factors only, with licensed dataset provenance; no historical user factors or raw ratings.
 - [x] Add local browser ridge-regression profile inference using Cholesky and a learned audience taste ranking option; preserve existing content ranking and cold-profile message.
 - [x] Add unit, Python/JavaScript numerical parity and real-catalog browser validation, plus recruiter-facing technical documentation.
-- [ ] Verify real benchmark and release; record measured outcomes.
+- [x] Verify independent benchmark in [run 51596464568](https://github.com/Voltrezzz/Cinemind/actions/runs/51596464568); fixed test NDCG@10 matrix factors 0.0183, fold-in 0.0862, collaborative 0.1321. Training RMSE 1.0316 → 0.7491; no ranking improvement claimed. [Aggregate report](docs/evaluation/phase-11-matrix.json).
+- [x] Verify real catalog build and browser checks in [run 51596464554](https://github.com/Voltrezzz/Cinemind/actions/runs/51596464554): 633 real TMDB movies, 198 covered by 16-dimensional item factors, 100,836 training ratings, 70 Python and 12 JS tests passed. On-device fold-in verified.
 - Next: multi-signal hybrid ranking.

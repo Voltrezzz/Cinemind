@@ -47,8 +47,10 @@ jobs:
           mkdir -p build/pages/Cinemind
           cp -a frontend/dist-demo/. build/pages/Cinemind/
           python -m http.server 8001 --bind 127.0.0.1 --directory build/pages > /tmp/cinemind-demo.log 2>&1 &
-          trap 'docker logs cinemind-ci; docker stop cinemind-ci' EXIT
-          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/health
+          trap 'docker logs cinemind-ci || true; docker stop cinemind-ci || true' EXIT
+          # Docker may accept a connection before Uvicorn has bound the port.
+          # Retry resets as well as connection refusals during startup.
+          curl --fail --silent --show-error --retry 45 --retry-all-errors --retry-delay 1 --max-time 3 http://127.0.0.1:8000/api/health
           docker exec cinemind-ci python -m cinemind seed-demo
           python scripts/browser_smoke.py --demo http://127.0.0.1:8001/Cinemind/ --full http://127.0.0.1:8000/
       - name: Upload browser screenshots

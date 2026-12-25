@@ -1,0 +1,69 @@
+{
+  "protocol": "checkpointed-discovery-delta-v1",
+  "runs": [
+    {
+      "workflow_run": "https://github.com/Voltrezzz/Cinemind/actions/runs/51742198742",
+      "cache_restore": "miss",
+      "cache_save": "success",
+      "catalog_movies": 636,
+      "python_tests": 88,
+      "javascript_tests": 26,
+      "pages_deploy": "success",
+      "scans": [
+        {
+          "completed": 0,
+          "duplicates": 0,
+          "feed_index": 0,
+          "generation": 1,
+          "http_attempts_this_run": 4,
+          "inserted": 60,
+          "next_page": 4,
+          "pages": 3,
+          "pages_this_run": 3,
+          "received": 60,
+          "resumed": false,
+          "retries_this_run": 0,
+          "scope": "23b06c1f42005053856459cf2554272f63b07a6e310a5b963cf9701f29642a25",
+          "start_feed": 0,
+          "start_page": 1,
+          "started_at": 1798181344,
+          "unchanged": 0,
+          "updated": 0,
+          "updated_at": 1798181344
+        },
+        {
+          "completed": 1,
+          "duplicates": 0,
+          "feed_index": 4,
+          "generation": 1,
+          "http_attempts_this_run": 33,
+          "inserted": 636,
+          "next_page": 1,
+          "pages": 35,
+          "pages_this_run": 32,
+          "received": 700,
+          "resumed": true,
+          "retries_this_run": 0,
+          "scope": "23b06c1f42005053856459cf2554272f63b07a6e310a5b963cf9701f29642a25",
+          "start_feed": 0,
+          "start_page": 4,
+          "started_at": 1798181344,
+          "unchanged": 49,
+          "updated": 15,
+          "updated_at": 1798181345
+        }
+      ],
+      "replay": {
+        "duplicates": 0,
+        "generation": 1,
+        "inserted": 0,
+        "received": 636,
+        "revision_after": 35,
+        "revision_before": 35,
+        "unchanged": 636,
+        "updated": 0
+      }
+    }
+  ],
+  "limitations": "Provider discovery pages remain mutable and are still fetched each generation; counters describe local record mutations and replays, not global change-data-capture or network request savings."
+}

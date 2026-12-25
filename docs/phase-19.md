@@ -31,4 +31,8 @@ This is incremental **persistence and resumable bounded discovery**, not a compl
 
 ## Tests
 
-`python -m unittest discover -s tests -p 'test_ingestion.py' -v` covers process restart, budget, idempotent replay/cache revision, changed metadata and genres, cohort drift, network & malformed-page failures, atomic rollback, stale cursor conflict, feed fingerprint, public database isolation, bounded retry and Retry-After. Existing catalog/API/cache tests verify compatibility. The release evidence will be recorded after live CI.
+`python -m unittest discover -s tests -p 'test_ingestion.py' -v` covers process restart, budget, idempotent replay/cache revision, changed metadata and genres, cohort drift, network & malformed-page failures, atomic rollback, stale cursor conflict, feed fingerprint, public database isolation, bounded retry and Retry-After. Existing catalog/API/cache tests verify compatibility.
+
+## Real release evidence
+
+The [first release run](https://github.com/Voltrezzz/Cinemind/actions/runs/51742198742) began with a cache miss. The first process committed 3 pages / 60 records and wrote the page-4 cursor; a second process resumed and committed the remaining 32 pages in generation 1. The completed cohort contained 636 real TMDB movies from 700 received records (636 inserts, 15 updates, 49 unchanged, zero within-page duplicates). Replaying the exact stored 636 records caused zero inserts/updates and preserved revision 35. The 88 Python and 26 JavaScript tests, frontend/container builds, real catalog browser checks and Pages deployment all passed. The public checkpoint cache was saved. [Aggregate run report](evaluation/phase-19-ingestion.json). Cross-release cache restoration is being verified on the next run.

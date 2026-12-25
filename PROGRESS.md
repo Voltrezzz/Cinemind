@@ -206,4 +206,5 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Add transient network/HTTP retries, Retry-After, validation and safe failure messages; retain old local records and preferences.
 - [x] Add `sync-tmdb` and public-only SQLite checkpoint export, cache restore/save, deliberate process restart and actual cohort replay verification in CI.
 - [x] Pass eight new ingestion/retry tests plus 16 existing catalog, TMDB and cache tests; document [architecture and limits](docs/phase-19.md).
-- [ ] Verify real TMDB restart/replay and full release workflow; record measured evidence.
+- [x] Verify real TMDB restart/replay and full release in [run 51742198742](https://github.com/Voltrezzz/Cinemind/actions/runs/51742198742): 35 pages, resumed at page 4, 700 received / 636 exported, 636 unchanged on exact replay and unchanged revision, 88 Python + 26 JS tests and Chromium passed, Pages deploy/cache save succeeded. [Aggregate report](docs/evaluation/phase-19-ingestion.json).
+- [ ] Verify cross-release checkpoint restoration and real delta counts on a subsequent release.

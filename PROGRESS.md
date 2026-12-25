@@ -187,3 +187,13 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Verify v2 pinned MovieLens benchmark in [run 51607389210](https://github.com/Voltrezzz/Cinemind/actions/runs/51607389210): 31,904 pairs / 58 pre-test queries; test NDCG@10 0.1573 vs 0.1366 hybrid, while recall decreased slightly. Earlier-window diagnostic NDCG@10 0.1240 vs 0.0839 popularity (14 queries). [Aggregate report](docs/evaluation/phase-13-ltr-v2.json). Reused test is exploratory, not blind validation.
 - [x] Verify v2 live catalog deployment in [run 51607389150](https://github.com/Voltrezzz/Cinemind/actions/runs/51607389150): independent pre-test fit reproduced all six coefficients; 634 real TMDB films; 80 Python, 16 JS and real Chromium checks passed; Pages deployment succeeded.
 - Machine learning roadmap complete. Next: B1 hybrid lexical + dense retrieval (Search and AI).
+
+## Phases 14–18: Search and AI
+
+- [x] Phase 14: BM25 inverted postings plus MiniLM reciprocal rank fusion, explicit lexical fallback and offline mode. [Guide](docs/phase-14.md).
+- [x] Phase 15: evidence-backed two-hop movie/genre/synopsis-term graph and clickable film connections. [Guide](docs/phase-15.md).
+- [x] Phase 16: bounded conversational retrieval with context, more results, grounded why answers, title-based graph discovery and reset. [Guide](docs/phase-16.md).
+- [x] Phase 17: rule-based structured constraints, strict eligibility before rank fusion, refinement and contradiction clarification. [Guide](docs/phase-17.md).
+- [x] Phase 18: catalog-vocabulary OSA edit-distance spelling suggestions, conservative abstention, explicit confirmation. [Guide](docs/phase-18.md).
+- [x] Local 26 JavaScript tests passed (10 new) and Python smoke script syntax verified; fixture-based model tests do not demonstrate live embedding quality.
+- [ ] Verify complete CI test suite, actual TMDB catalog diagnostics and Pages publishing; record measured evidence.

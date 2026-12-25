@@ -3,6 +3,7 @@ import { createBrowserSearch } from '../../web/semantic.mjs';
 import { createHybridSearch } from '../../web/search_engine.mjs';
 import { graphFor } from '../../web/knowledge_graph.mjs';
 import { discoveryTurn } from '../../web/discovery.mjs';
+import { spellerFor } from '../../web/spelling.mjs';
 import { rankPreview, readPreferences, savePreference } from '../../web/personalization.mjs';
 import { audienceMatches } from '../../web/collaborative.mjs';
 import { matrixAvailable, rankMatrix } from '../../web/matrix.mjs';
@@ -107,7 +108,11 @@ export const client = {
   async discover(source:Source,message:string,state:DiscoveryState|null,mode:SearchMode,onProgress:(s:string)=>void,signal?:AbortSignal):Promise<DiscoveryReply> {
     const data=await discoveryCatalog(source,signal);
     const reply=await discoveryTurn(data.movies,message,state,{search:hybridSearch,mode,onProgress,signal}) as unknown as DiscoveryReply;
-    return {...reply,truncated:data.truncated};
+    return {...reply,truncated:data.truncated,suggestion:spellerFor(data.movies).suggest(message)};
+  },
+  async suggest(source:Source,q:string,signal?:AbortSignal):Promise<string|null> {
+    const data=await discoveryCatalog(source,signal);
+    return spellerFor(data.movies).suggest(q);
   },
   async profile(): Promise<Profile | null> {
     if (isStatic) return { username: 'Local viewer' };

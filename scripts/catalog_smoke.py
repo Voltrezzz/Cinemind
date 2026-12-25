@@ -147,6 +147,31 @@ def main(url):
         for i in indices:
             expect(page.get_by_role("button", name=f"View {initial[i]['title']}", exact=True)).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Learned ranking mobile width overflow"
+        # Actual static catalog discovery with no model download dependency.
+        from collections import Counter
+        titles = Counter(m["title"] for m in data["movies"])
+        seed = next(m for m in sorted(data["movies"], key=lambda m: (-m["vote_count"], m["id"])) if titles[m["title"]] == 1 and m["overview"] and m["genres"] and m["release_year"] and m["title"].isalpha() and len(m["title"]) >= 4)
+        page.get_by_role("combobox", name="Retrieval method").select_option("lexical")
+        page.locator("#meaning-query").fill(seed["title"])
+        page.get_by_role("button", name="AI search", exact=True).click()
+        expect(page.get_by_text("BM25 keyword matches", exact=False)).to_be_visible()
+        expect(page.locator(".movie-card").first).to_have_attribute("aria-label", f"View {seed['title']}")
+        page.locator("#meaning-query").fill("why first")
+        page.get_by_role("button", name="AI search", exact=True).click()
+        expect(page.get_by_text("Catalog synopsis:", exact=False)).to_be_visible()
+        page.locator("#meaning-query").fill(f"more like {seed['title']}")
+        page.get_by_role("button", name="AI search", exact=True).click()
+        expect(page.get_by_text(f"Catalog connections to {seed['title']}", exact=False)).to_be_visible()
+        expect(page.locator(".movie-card").first).to_be_visible()
+        expect(page.get_by_role("button", name=f"View {seed['title']}", exact=True)).to_have_count(0)
+        page.get_by_role("button", name="Start over", exact=True).click()
+        page.locator("#meaning-query").fill(f"year: {seed['release_year']}")
+        page.get_by_role("button", name="AI search", exact=True).click()
+        expect(page.get_by_text(f"Released {seed['release_year']}", exact=False)).to_be_visible()
+        expect(page.locator(".movie-card").first).to_be_visible()
+        matching_titles = {m["title"] for m in data["movies"] if m["release_year"] == seed["release_year"]}
+        assert all(title in matching_titles for title in page.locator(".movie-card h3").all_text_contents())
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Discovery mobile width overflow"
         assert not errors, errors
         assert not api_calls, "Static catalog unexpectedly called a private API"
         browser.close()

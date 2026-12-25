@@ -47,6 +47,18 @@ Train a linear RankNet-style ranking head on earlier time-window feature tables,
 
 The [verified v2 release](https://github.com/Voltrezzz/Cinemind/actions/runs/51607389150) reproduced the coefficients independently, processed 634 real TMDB films and passed 80 Python, 16 JavaScript and Chromium integration tests before publishing to Pages.
 
+## Phases 14–18 — Search and AI engineering (B1–B5)
+
+| Stage | Implementation and evidence |
+| --- | --- |
+| [14 — Hybrid retrieval](docs/phase-14.md) | BM25 inverted postings, exact title priority, MiniLM dense retrieval and reciprocal rank fusion; explicit lexical-only mode/failure fallback. |
+| [15 — Knowledge graph](docs/phase-15.md) | Typed movie/genre/plot-term bipartite adjacency maps; weighted two-hop traversal with literal shared-entity paths and browser caching. |
+| [16 — Grounded conversational discovery](docs/phase-16.md) | Bounded retrieval dialogue state supporting more results, why a result was retrieved, exact-title graph exploration and reset; literal synopsis evidence, not unrestricted generated answers. |
+| [17 — Constraint extraction](docs/phase-17.md) | Explicit natural-language grammar for release year, minimum rating and genre constraints; strict pre-fusion filtering, follow-up constraint intersections, clarification on contradictions/missing metadata. |
+| [18 — Spell suggestions](docs/phase-18.md) | Catalog-derived dictionary, length buckets, bounded optimal string alignment distance, ambiguity abstention and user-confirmed search suggestions. |
+
+All five run against the real TMDB Pages snapshot without a new API key. The full local UI uses the same browser algorithms on a bounded metadata snapshot; the older standalone Python semantic endpoint remains available. Dense retrieval requires model/CDN access; embedded search diagnostics use explicit fixture encoders rather than claim real dense-model quality. The graph does not invent unavailable cast/director edges, and the dialogue does not use an LLM. Test suite and real catalog diagnostics are in CI; release evidence pending verification.
+
 ## Approved implementation roadmap
 
 The next commits prioritize actual engineering over UI decorations. Planned items below are **not yet implemented**, even if an earlier basic version exists.
@@ -54,7 +66,7 @@ The next commits prioritize actual engineering over UI decorations. Planned item
 | Area | Selected work |
 | --- | --- |
 | Machine learning | A3 evaluation framework, A2 collaborative filtering, A4 matrix factorization, A1 hybrid ranking and A5 pairwise learning to rank (implemented, offline evaluated and public deployment verified). |
-| Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction. |
+| Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction (implemented, local regression passed, CI verification pending). |
 | Backend | C1 incremental ingestion; C2 enriched catalog; C3 layered caching; C4 PostgreSQL optimization; C7 approximate nearest-neighbor benchmarking; C10 production backend when hosting is approved. Prioritize necessary reliability controls over architectural complexity. |
 | DSA | D1 top-k heap; D2 inverted index; D3 graph traversal; D6 group rank aggregation; D7 LRU caching when justified. Additional optimization work when measurable. |
 | Engineering | E1 load tests; E5 versioned dataset/model evidence; E2 decision records; E3 migrations and E4 security checks as needed. |

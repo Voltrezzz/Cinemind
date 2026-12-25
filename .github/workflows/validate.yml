@@ -103,6 +103,7 @@ jobs:
       - name: Validate the real catalog browser interface
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
+          node scripts/search_smoke.mjs frontend/dist-catalog/catalog.json
           mkdir -p build/real-pages/Cinemind
           cp -a frontend/dist-catalog/. build/real-pages/Cinemind/
           python -m http.server 8002 --bind 127.0.0.1 --directory build/real-pages > /tmp/cinemind-real.log 2>&1 &

@@ -35,7 +35,7 @@ export interface SearchResult { method: string; mode: SearchMode | 'lexical-fall
 export interface GraphItem { movie: Movie; score: number; paths: {kind: 'genre'|'plot-term'; label: string}[] }
 export interface DiscoveryConstraints { minYear: number|null; maxYear:number|null; minRating:number|null; includeGenres:string[]; excludeGenres:string[] }
 export interface DiscoveryState { query: string; anchor: number|null; shown: number[]; last: {id:number; reason:string}[]; constraints?:DiscoveryConstraints }
-export interface DiscoveryReply { mode: SearchResult['mode']|'graph'|'evidence'|'clarification'; answer: string; items: CardResult[]; state: DiscoveryState|null; truncated?:boolean }
+export interface DiscoveryReply { mode: SearchResult['mode']|'graph'|'evidence'|'clarification'; answer: string; items: CardResult[]; state: DiscoveryState|null; truncated?:boolean; suggestion?:string|null }
 export interface PreferenceEvidence extends Preference { direction: 'positive' | 'negative'; pair: Evidence }
 export interface PersonalItem { movie: Movie; score: number; affinity: number; prior: number; because: string[]; evidence: PreferenceEvidence[] }
 export interface PersonalResult { personalized: boolean; items: PersonalItem[] }

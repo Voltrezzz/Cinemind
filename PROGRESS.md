@@ -245,3 +245,9 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] First run 51802811862 passed Python/API/JS, TypeScript, Docker, PostgreSQL and demo/full Chromium; the real-catalog smoke test revealed a legacy whole-star accessibility label changed. Restored full-star labels while keeping half-star targets.
 - [x] Prepare optional hosted Docker/Render web service with external persistent PostgreSQL. Verify public Pages data and hashes on startup, import public metadata without touching accounts; serve validated model assets for authenticated browser ranking. Added real-snapshot replay/private-data checks and two-account hosted browser test.
 - [ ] Corrected integrated release and optional live hosted provisioning (external database connection required).
+
+## Phase 31 - Featured carousel and Discover navigation
+
+- [x] Replace the fixed movie banner with a catalog-backed slideshow and accessible manual controls.
+- [x] Consolidate semantic search within Discover; keep account and recommendation pages focused on their own content.
+- [x] Extend fixture and real-catalog Chromium smoke coverage.

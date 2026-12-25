@@ -110,3 +110,9 @@ Start with the [live site](https://voltrezzz.github.io/Cinemind/), then inspect 
 ## Phase 30 — Responsive AI search and social film diary
 
 Dedicated semantic model worker with bounded fallback and cancellation; half-star preferences and independent watched tracking. Full-stack accounts add consent-based friend requests, private viewing activity and explicit suggestions, plus anonymous community rating histograms. Migration and tests retain old account and static preferences. [Implementation and deployment scope](docs/phase-30-social-and-search.md).
+
+## Phase 31 - Rotating featured films and unified Discover
+
+The featured carousel selects up to six distinct popular catalog movies, prioritizing backdrop availability. It starts on a random film, rotates every 6.5 seconds, and supports direct selection, previous/next, and play/pause. Rotation pauses during interaction, while a movie dialog is open, or while the tab is hidden; reduced-motion preferences disable autoplay by default. React clears the timer and event listeners on unmount.
+
+Discover owns both catalog filtering and semantic search as internal modes. AI search no longer occupies a separate navigation destination; search results stay within Discover, and unrelated account pages no longer render search controls. Browser checks cover automatic rotation, manual control, movie dialog navigation, and the Discover search flow.

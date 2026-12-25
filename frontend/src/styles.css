@@ -34,3 +34,22 @@ main{max-width:1640px;margin:auto;padding:0 max(4vw,20px) 60px}.notice{display:f
 .friend-movie .poster{width:60px;height:90px;object-fit:cover;flex-shrink:0;border-radius:6px}.friend-movie div{display:grid;gap:6px}.friend-movie small{color:#c2bdb5}.friend-movie span{color:#d3a76d}
 .topbar nav{overflow-x:auto;white-space:nowrap;min-width:0}
 @media(max-width:600px){.split-star{width:35px;height:44px}.star-base{font-size:32px}.community-chart{padding:12px}.rating-distribution{gap:3px}.rating-column{font-size:10px}.friend-row{flex-wrap:wrap}}
+.hero-carousel{min-height:475px}
+.hero-backdrop{position:absolute;inset:0;z-index:-1;background-size:cover;background-position:center 35%;animation:hero-fade .45s ease-out}
+.hero-carousel.has-slides .hero-content{padding-bottom:94px}
+.hero-carousel h1{overflow-wrap:anywhere}
+.hero-controls{position:absolute;z-index:2;left:48px;right:48px;bottom:22px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hero-indicators,.hero-transport{display:flex;align-items:center;gap:6px}
+.hero-indicators button{display:grid;place-items:center;width:28px;height:36px;padding:0;background:none;border:0}
+.hero-indicators button span{width:18px;height:4px;border-radius:5px;background:#ffffff5c;transition:background .2s,width .2s}
+.hero-indicators button.current span{width:26px;background:var(--red)}
+.hero-indicators button:hover span{background:#fff}
+.hero-transport button{display:grid;place-items:center;width:40px;height:40px;border:1px solid #ffffff36;border-radius:50%;background:#101116c9;color:white;font-size:22px;line-height:1;padding:0}
+.hero-transport button:hover{background:#34313d;border-color:#fff}
+.hero-transport button:focus-visible,.hero-indicators button:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+.hero-count{color:#e8e4ec;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-right:5px}
+@keyframes hero-fade{from{opacity:.35}to{opacity:1}}
+@media(max-width:1000px){.hero-carousel{min-height:420px}.hero-controls{left:32px;right:32px}.hero-carousel.has-slides .hero-content{padding-bottom:86px}}
+@media(max-width:600px){.hero-carousel{min-height:395px}.hero-backdrop{background-position:70% center}.hero-carousel.has-slides .hero-content{width:100%;padding-bottom:84px}.hero-controls{left:15px;right:15px;bottom:14px;gap:8px;flex-wrap:wrap}.hero-indicators,.hero-transport{gap:3px}.hero-indicators button{width:22px}.hero-indicators button span{width:12px}.hero-indicators button.current span{width:20px}.hero-transport button{width:34px;height:34px;font-size:19px}.hero-count{margin-right:2px}}
+@media(max-width:350px){.hero-carousel.has-slides .hero-content{padding-bottom:116px}}
+@media(prefers-reduced-motion:reduce){.hero-backdrop{animation:none}}

@@ -1,6 +1,6 @@
 export type Source = 'tmdb' | 'demo';
 export type Sort = 'popular' | 'rating' | 'newest' | 'title';
-export type View = 'discover' | 'semantic' | 'personal' | 'library' | 'watched' | 'friends';
+export type View = 'discover' | 'personal' | 'library' | 'watched' | 'friends';
 
 export interface Movie {
   id: number;

@@ -1,0 +1,7 @@
+# Phase 14 — Hybrid lexical and dense retrieval (B1)
+
+`web/search_engine.mjs` builds a sparse BM25 inverted index of title, genres and synopsis; title/genre terms receive modest repetition weighting. Unicode normalization strips combining marks; query terms are deduplicated, exact normalized titles are pinned, ties break by vote count and ID. BM25 uses k1=1.2, b=0.75 and a positive smoothed IDF. Each channel produces at most 50 candidates; reciprocal rank fusion sums `1/(60+rank)` across channels instead of comparing incompatible BM25 and cosine scales. Exact title pinning preserves navigational queries. No fused score is displayed as a probability.
+
+The browser reuses the existing quantized MiniLM encoder and cached catalog vectors. The lexical option needs no model download, and failed dense inference degrades explicitly to keyword-only search. Both modes operate on the real static snapshot; local API builds fetch the first 2,000 popularity-ordered movies via public paginated endpoints, with a visible truncation notice and a short cache. The existing standalone Python semantic API remains available. Models run in the browser; no LLM API key is needed.
+
+Tests verify tokenization, exact titles, rank fusion, candidate filtering, caching, failure fallback and adapter parity using deterministic fixture vectors. They do not establish dense-model real-world relevance or download reliability; the real model requires a supported browser and access to model/CDN hosts. `node --test tests/test_search_engine.mjs tests/test_semantic.mjs`.

@@ -1,11 +1,12 @@
 import { previewRequest } from '../../web/preview.mjs';
 import { createBrowserSearch } from '../../web/semantic.mjs';
+import { createHybridSearch } from '../../web/search_engine.mjs';
 import { rankPreview, readPreferences, savePreference } from '../../web/personalization.mjs';
 import { audienceMatches } from '../../web/collaborative.mjs';
 import { matrixAvailable, rankMatrix } from '../../web/matrix.mjs';
 import { hybridAvailable, rankHybrid } from '../../web/hybrid.mjs';
 import { learnedAvailable, rankLearned } from '../../web/learning_to_rank.mjs';
-import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem, MatrixResult, HybridResult } from './types';
+import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, SearchMode, SearchResult, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem, MatrixResult, HybridResult } from './types';
 
 // Static catalog modes run in the browser; the normal build uses FastAPI.
 export const isDemo = import.meta.env.MODE === 'demo';
@@ -24,6 +25,7 @@ async function loadCatalog(): Promise<CatalogData> {
 }
 const staticData = () => staticPromise ??= loadCatalog().catch(error => { staticPromise = undefined; throw error; });
 const searchLocal = createBrowserSearch() as unknown as (movies: Movie[], q: string, limit: number, progress: (s: string) => void) => Promise<SemanticItem[]>;
+const hybridSearch = createHybridSearch(searchLocal) as unknown as (movies: Movie[], q: string, options: {limit: number; mode: SearchMode; onProgress: (s:string)=>void; signal?:AbortSignal; allowed?:Set<number>})=>Promise<SearchResult>;
 
 async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
   if (isStatic) {
@@ -50,6 +52,20 @@ async function privateRequest<T>(path: string, method = 'GET', body?: object): P
 }
 
 const query = (params: Record<string, string>) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '')).toString();
+const discoveryCache = new Map<Source,{expires:number; value:{movies:Movie[]; truncated:boolean}}>();
+async function discoveryCatalog(source: Source,signal?:AbortSignal) {
+  if(isStatic) return {movies:source===staticSource?(await staticData()).movies:[],truncated:false};
+  const cached=discoveryCache.get(source);
+  if(cached&&Date.now()<cached.expires)return cached.value;
+  const load=(page:number)=>request<CatalogPage>(`/api/movies?${query({source,sort:'popular',page_size:'100',page:String(page)})}`,signal);
+  const first=await load(1), movies=[...first.items];
+  for(let start=2;start<=Math.min(20,first.total_pages);start+=4){
+    const batch=await Promise.all(Array.from({length:Math.min(4,Math.min(20,first.total_pages)-start+1)},(_,i)=>load(start+i)));
+    for(const p of batch)movies.push(...p.items);
+  }
+  const result={movies:[...new Map(movies.map(m=>[m.id,m])).values()],truncated:first.total>2000};
+  discoveryCache.set(source,{expires:Date.now()+60_000,value:result});return result;
+}
 
 export const client = {
   async status(signal?: AbortSignal): Promise<CatalogStatus> {
@@ -76,9 +92,10 @@ export const client = {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     return audienceMatches(data, id) as unknown as AudienceItem[];
   },
-  async semantic(source: Source, q: string, onProgress: (s: string) => void, signal?: AbortSignal): Promise<SemanticItem[]> {
-    if (isStatic) return searchLocal((await staticData()).movies, q, 12, onProgress);
-    return (await request<{items: SemanticItem[]}>(`/api/semantic-search?${query({source, q, limit:'12'})}`, signal)).items;
+  async semantic(source: Source, q: string, mode: SearchMode, onProgress: (s: string) => void, signal?: AbortSignal): Promise<SearchResult> {
+    const catalog=await discoveryCatalog(source,signal);
+    const result=await hybridSearch(catalog.movies,q,{limit:12,mode,onProgress,signal});
+    return {...result,truncated:catalog.truncated};
   },
   async profile(): Promise<Profile | null> {
     if (isStatic) return { username: 'Local viewer' };

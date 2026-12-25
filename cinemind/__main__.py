@@ -12,6 +12,7 @@ def main():
     parser = argparse.ArgumentParser(description="Cinemind catalog management")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init", help="Create catalog tables")
+    commands.add_parser("migrate", help="Apply pending checked schema migrations")
     commands.add_parser("seed-demo", help="Insert fictional demo records")
     importer = commands.add_parser("import-tmdb", help="Import TMDB movie metadata")
     importer.add_argument("--pages", type=int, choices=range(1, 51), default=1, metavar="1..50")
@@ -24,9 +25,11 @@ def main():
     args = parser.parse_args()
     settings = Settings.from_env()
     catalog = Catalog(settings.database_url)
-    catalog.init()
+    applied = catalog.init()
     if args.command == "init":
         print("Catalog initialized.")
+    elif args.command == "migrate":
+        print(json.dumps({"applied":applied,"status":"current"}))
     elif args.command == "seed-demo":
         print(f"Upserted {catalog.upsert(DEMO_MOVIES)} fictional demo movies.")
     elif args.command == "sync-tmdb":

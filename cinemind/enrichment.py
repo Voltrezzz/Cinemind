@@ -43,7 +43,6 @@ def enrich(db, client, movies, budget=700, *, now=None, sleep=time.sleep):
         raise ValueError("Detail budget must be 0..750")
     now = int(time.time()) if now is None else now
     with db.connection() as conn:
-        db.execute(conn, SCHEMA)
         existing = {mid: (stamp, json.loads(payload)) for mid, stamp, payload in
                     db.execute(conn, "SELECT movie_id, fetched_at, payload FROM movie_details_v1").fetchall()}
     eligible = [m for m in movies if m.source == "tmdb" and m.id > 0]

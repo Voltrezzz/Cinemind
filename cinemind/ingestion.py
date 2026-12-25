@@ -76,10 +76,6 @@ class CheckpointConflict(RuntimeError):
 class IngestionStore:
     def __init__(self, db: Catalog):
         self.db = db
-        with db.connection() as conn:
-            db.lock_catalog(conn)
-            for statement in SCHEMA:
-                db.execute(conn, statement)
 
     def _read(self, conn, scope):
         row = self.db.execute(conn, """SELECT scope,generation,feed_index,next_page,completed,

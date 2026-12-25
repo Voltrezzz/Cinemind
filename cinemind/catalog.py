@@ -6,7 +6,7 @@ import sqlite3
 
 from .models import Movie
 from .cursor import encode_cursor, decode_cursor
-from .profiles import SCHEMA as PROFILE_SCHEMA
+from .migrations import migrate
 
 
 SCHEMA = (
@@ -76,21 +76,7 @@ class Catalog:
         return conn.execute(sql, params)
 
     def init(self, *, public_only=False):
-        if public_only and self.postgres:
-            raise ValueError("Public checkpoint storage must be a dedicated SQLite database")
-        with self.connection() as conn:
-            if public_only:
-                tables = {row[0] for row in self.execute(conn, "SELECT name FROM sqlite_master WHERE type='table'")}
-                if tables & {"profiles", "sessions", "preferences"}:
-                    raise ValueError("Refusing to use an account database as a public checkpoint")
-            for statement in (*SCHEMA, *(() if public_only else PROFILE_SCHEMA)):
-                self.execute(conn, statement)
-            self.execute(conn, "INSERT INTO catalog_revision(id, revision) VALUES (1, 0) ON CONFLICT(id) DO NOTHING")
-            # Non-destructive migration for databases created in Phases 1-5.
-            if self.postgres:
-                self.execute(conn, "ALTER TABLE movies ADD COLUMN IF NOT EXISTS backdrop_path TEXT")
-            elif "backdrop_path" not in {row[1] for row in self.execute(conn, "PRAGMA table_info(movies)")}:
-                self.execute(conn, "ALTER TABLE movies ADD COLUMN backdrop_path TEXT")
+        return migrate(self,public_only=public_only)
 
     def lock_catalog(self, conn):
         """Serialize catalog writers, including checkpoint commits."""

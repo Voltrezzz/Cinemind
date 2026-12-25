@@ -229,4 +229,5 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] E3 transactional schema migrations, SQLite and PostgreSQL startup serialization, ledger, legacy adoption and rollback. [Guide](docs/phase-28.md).
 - [x] E4 request security hardening, public Pages and SQLite checkpoint privacy gates. [Guide](docs/phase-29.md).
 - [x] Local validation: 107 Python tests discovered (101 passed, six dependency/service-gated skips), 28 JavaScript tests passed. HTTP listener benchmark and real artifact security checks run on CI; local tests validate harness and guard logic without external data or sockets.
+- [x] Initial release [51792252868](https://github.com/Voltrezzz/Cinemind/actions/runs/51792252868): 150/150 HTTP requests, manifest, privacy gate, warm migration, all application checks and PostgreSQL passed. Corrected the load report's small-sample p95 convention to nearest-rank and added a regression test; remeasure on a new release.
 - [ ] Verify integrated CI, actual load measurements, manifest and security guard, migration of warm checkpoint, browser and Pages deployment.

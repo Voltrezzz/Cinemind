@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import json
+from math import ceil
 from pathlib import Path
 import socket
 from statistics import median
@@ -54,7 +55,8 @@ def valid_payload(kind, payload):
 
 def summarize(rows):
     durations=sorted(row[2] for row in rows)
-    p95=durations[min(len(durations)-1,int(.95*(len(durations)-1)))]
+    # Nearest-rank percentile, including the maximum for samples under 20.
+    p95=durations[ceil(.95*len(durations))-1]
     return {"requests":len(rows),"successful":sum(row[1]==200 for row in rows),
             "p50_ms":round(median(durations),3),"p95_ms":round(p95,3),
             "statuses":dict(Counter(str(row[1]) for row in rows))}

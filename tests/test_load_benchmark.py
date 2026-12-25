@@ -1,6 +1,6 @@
 import unittest
 from cinemind.demo import DEMO_MOVIES
-from scripts.load_benchmark import workload, run_stage
+from scripts.load_benchmark import workload, run_stage, summarize
 
 
 class LoadTests(unittest.TestCase):
@@ -13,3 +13,8 @@ class LoadTests(unittest.TestCase):
         bad=run_stage(lambda _: (429,None),routes,4);self.assertEqual(bad['successful'],0);self.assertEqual(bad['statuses'],{'429':48})
         invalid=run_stage(lambda _: (200,{}),routes,1);self.assertEqual(invalid['statuses'],{'invalid_payload':48})
         with self.assertRaises(ValueError):run_stage(request,routes*2,8)
+
+    def test_nearest_rank_p95_for_small_samples(self):
+        stats=summarize([('browse',200,1.0),('browse',200,20.0)])
+        self.assertEqual(stats['p50_ms'],10.5)
+        self.assertEqual(stats['p95_ms'],20.0)

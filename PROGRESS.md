@@ -207,7 +207,7 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Add `sync-tmdb` and public-only SQLite checkpoint export, cache restore/save, deliberate process restart and actual cohort replay verification in CI.
 - [x] Pass eight new ingestion/retry tests plus 16 existing catalog, TMDB and cache tests; document [architecture and limits](docs/phase-19.md).
 - [x] Verify real TMDB restart/replay and full release in [run 51742198742](https://github.com/Voltrezzz/Cinemind/actions/runs/51742198742): 35 pages, resumed at page 4, 700 received / 636 exported, 636 unchanged on exact replay and unchanged revision, 88 Python + 26 JS tests and Chromium passed, Pages deploy/cache save succeeded. [Aggregate report](docs/evaluation/phase-19-ingestion.json).
-- [ ] Verify cross-release checkpoint restoration and real delta counts on a subsequent release. [Follow-up run](https://github.com/Voltrezzz/Cinemind/actions/runs/51742846980) was cancelled before ingestion; original deployment remains valid.
+- [x] Verify cross-release checkpoint restoration in [run 51788717517](https://github.com/Voltrezzz/Cinemind/actions/runs/51788717517): restored original cache; generation 2, 35 pages, 700 received (6 inserted / 163 updated / 531 unchanged); exact replay 638 unchanged, revision 64 preserved; cache saved and Pages deployed. [Evidence](docs/evaluation/phases-20-24-release.json). Earlier follow-up run 51742846980 was cancelled before ingestion.
 
 ## Phases 20–24: backend and DSA
 
@@ -218,5 +218,5 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] D6 local movie-night group aggregation, per-viewer similarities and group interface. [Guide](docs/phase-24.md).
 - [x] Local test run: 92 Python passed of 97 discovered (5 skipped due to test dependencies/service), 28 JavaScript passed. Local TypeScript build unavailable because frontend dependencies are not installed.
 - [x] First integrated CI [51788571176](https://github.com/Voltrezzz/Cinemind/actions/runs/51788571176): 96 Python passed (one PostgreSQL test executed successfully in its separate integration job), 28 JS passed; release stopped at TypeScript TS7022 for cursor-page inference. Added an explicit page type and retriggered validation.
-- [ ] Verify full CI including PostgreSQL, real enrichment, ANN measurements, Chromium and Pages deployment.
+- [x] [Corrected integrated CI run 51788717517](https://github.com/Voltrezzz/Cinemind/actions/runs/51788717517): 638/638 enriched movies, zero failed details, 97 distinct Python and 28 JS tests passed across jobs, PostgreSQL 16, all frontend/container builds, Chromium and Pages deployment succeeded. ANN multiprobe recall@10 34.3% on 100 queries; p50 0.458 ms vs 1.522 ms exact, not promoted to production. [Release evidence](docs/evaluation/phases-20-24-release.json).
 - Next: E1 load testing, E5 dataset/model evidence, E2 decision records, E3 migrations and E4 security checks.

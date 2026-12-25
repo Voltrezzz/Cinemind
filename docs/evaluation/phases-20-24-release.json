@@ -1,0 +1,123 @@
+{
+  "workflow_run": "https://github.com/Voltrezzz/Cinemind/actions/runs/51788717517",
+  "commit": "f9354431e3cdc5b4b7ebaf1026d470edee7f60cf",
+  "cache_restore_key": "tmdb-public-checkpoint-v1-51742198742-1",
+  "cache_save_key": "tmdb-public-checkpoint-v1-51788717517-1",
+  "python_main_passed": 96,
+  "postgres_integration_passed": 3,
+  "python_distinct_passed": 97,
+  "javascript_passed": 28,
+  "frontend_build": "success",
+  "docker_build": "success",
+  "browser_checks": "success",
+  "pages_deploy": "success",
+  "scans": [
+    {
+      "completed": 0,
+      "duplicates": 0,
+      "feed_index": 0,
+      "generation": 2,
+      "http_attempts_this_run": 4,
+      "inserted": 0,
+      "next_page": 4,
+      "pages": 3,
+      "pages_this_run": 3,
+      "received": 60,
+      "resumed": false,
+      "retries_this_run": 0,
+      "scope": "23b06c1f42005053856459cf2554272f63b07a6e310a5b963cf9701f29642a25",
+      "start_feed": 0,
+      "start_page": 1,
+      "started_at": 1798203598,
+      "unchanged": 22,
+      "updated": 38,
+      "updated_at": 1798203599
+    },
+    {
+      "completed": 1,
+      "duplicates": 0,
+      "feed_index": 4,
+      "generation": 2,
+      "http_attempts_this_run": 33,
+      "inserted": 6,
+      "next_page": 1,
+      "pages": 35,
+      "pages_this_run": 32,
+      "received": 700,
+      "resumed": true,
+      "retries_this_run": 0,
+      "scope": "23b06c1f42005053856459cf2554272f63b07a6e310a5b963cf9701f29642a25",
+      "start_feed": 0,
+      "start_page": 4,
+      "started_at": 1798203598,
+      "unchanged": 531,
+      "updated": 163,
+      "updated_at": 1798203601
+    }
+  ],
+  "enrichment": {
+    "attempted": 638,
+    "covered": 638,
+    "due": 638,
+    "eligible": 638,
+    "failed": 0,
+    "fresh_reused": 0,
+    "refreshed": 638,
+    "stale": 0
+  },
+  "replay": {
+    "duplicates": 0,
+    "generation": 2,
+    "inserted": 0,
+    "received": 638,
+    "revision_after": 64,
+    "revision_before": 64,
+    "unchanged": 638,
+    "updated": 0
+  },
+  "search": {
+    "catalog_movies": 638,
+    "distinct_normalized_titles": 635,
+    "exact_title_top1": 635,
+    "generated_typo_cases": 120,
+    "correct_suggestions": 113,
+    "abstentions": 7,
+    "incorrect_suggestions": 0,
+    "verified_graph_paths": 5573
+  },
+  "ann": {
+    "bands": 6,
+    "bits": 8,
+    "build_ms": 79.4660920000183,
+    "exact_p50_ms": 1.5222480000147698,
+    "exact_p95_ms": 1.8014180000136548,
+    "k": 10,
+    "method": "sparse-random-hyperplane-lsh-v1",
+    "movies": 638,
+    "production_enabled": false,
+    "quality_evaluation": false,
+    "queries": 100,
+    "seed": 42,
+    "source": "tmdb",
+    "variants": [
+      {
+        "candidate_fraction": 0.025510204081632654,
+        "evaluated_queries": 100,
+        "mean_candidates": 16.25,
+        "mean_recall_at_k": 0.06233333333333334,
+        "multiprobe_bits": 0,
+        "p50_ms": 0.16376050001554177,
+        "p95_ms": 0.26004499994769503
+      },
+      {
+        "candidate_fraction": 0.206138147566719,
+        "evaluated_queries": 100,
+        "mean_candidates": 131.31,
+        "mean_recall_at_k": 0.343,
+        "multiprobe_bits": 1,
+        "p50_ms": 0.45767849999833743,
+        "p95_ms": 0.6269020000218006
+      }
+    ]
+  }
+}

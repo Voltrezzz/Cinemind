@@ -61,6 +61,10 @@ All five run against the real TMDB Pages snapshot without a new API key. The ful
 
 **Verified release:** [CI and deployed artifact](https://github.com/Voltrezzz/Cinemind/actions/runs/51731428847), 637 real TMDB movies, 80 Python + 26 JavaScript tests, three Chromium environments (demo, full app, real catalog) and Pages deployment passed. The [versioned catalog diagnostic](docs/evaluation/phase-18-search-diagnostics.json) found 634/634 distinct normalized titles at rank 1; for 120 generated transposition typos, 113 correct suggestions, 7 abstentions and 0 incorrect suggestions; 5,465 returned graph paths verified against actual metadata. This is a catalog-derived diagnostic, not a human-rated search relevance or independent natural-typo benchmark; dense inference/download reliability was not measured end-to-end in this release.
 
+## Phase 19 — Incremental TMDB ingestion (C1)
+
+Persist per-feed scan generations, page checkpoints and cohort membership using a canonical feed fingerprint. Fetch outside the database lock, validate provider response, batch-read existing records, deduplicate IDs, and commit delta writes, membership, cursor and cache revision atomically. Stale concurrent workers cannot overwrite a newer checkpoint; identical metadata skips writes and leaves the fitted-model cache intact. Bounded retries include backoff, jitter, `Retry-After` and sanitized errors. The public workflow uses a dedicated metadata-only SQLite checkpoint cache, deliberately resumes across processes and publishes only a complete current cohort. Local `sync-tmdb` preserves prior records and accounts. [Technical guide](docs/phase-19.md). This is incremental persistence and resumable discovery, not global TMDB CDC; provider pages are still fetched on a new scan. Live CI evidence pending.
+
 ## Approved implementation roadmap
 
 The next commits prioritize actual engineering over UI decorations. Planned items below are **not yet implemented**, even if an earlier basic version exists.
@@ -69,7 +73,7 @@ The next commits prioritize actual engineering over UI decorations. Planned item
 | --- | --- |
 | Machine learning | A3 evaluation framework, A2 collaborative filtering, A4 matrix factorization, A1 hybrid ranking and A5 pairwise learning to rank (implemented, offline evaluated and public deployment verified). |
 | Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction (implemented, tested and deployed; catalog/fixture diagnostics documented). |
-| Backend | C1 incremental ingestion; C2 enriched catalog; C3 layered caching; C4 PostgreSQL optimization; C7 approximate nearest-neighbor benchmarking; C10 production backend when hosting is approved. Prioritize necessary reliability controls over architectural complexity. |
+| Backend | C1 incremental ingestion (implemented, live CI verification pending); C2 enriched catalog; C3 layered caching; C4 PostgreSQL optimization; C7 approximate nearest-neighbor benchmarking; C10 production backend when hosting is approved. Prioritize necessary reliability controls over architectural complexity. |
 | DSA | D1 top-k heap (existing ranking engine); D2 inverted index (Phase 14); D3 graph traversal (Phase 15); D6 group rank aggregation and D7 LRU caching when justified. Additional optimization work when measurable. |
 | Engineering | E1 load tests; E5 versioned dataset/model evidence; E2 decision records; E3 migrations and E4 security checks as needed. |
 

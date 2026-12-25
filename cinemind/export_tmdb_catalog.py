@@ -11,6 +11,7 @@ import tempfile
 
 from .catalog import Catalog
 from .config import Settings
+from .ingestion import CheckpointConflict, IngestionStore, public_feeds, scan
 from .recommendation import METHOD, Recommender
 from .tmdb import TMDBClient, TMDBError
 
@@ -29,23 +30,42 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--pages", type=int, choices=range(1, 51), default=10)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--state-db", type=Path, help="Dedicated public-metadata SQLite checkpoint database")
+    parser.add_argument("--page-budget", type=int, choices=range(1, 201), default=100, metavar="1..200")
+    parser.add_argument("--checkpoint-only", action="store_true", help="Commit progress without publishing")
+    parser.add_argument("--resume", action="store_true", help="Resume existing cycle; reuse it if complete")
     args = parser.parse_args()
-    try:
+    if (args.checkpoint_only or args.resume) and args.state_db is None:
+        parser.error("--checkpoint-only and --resume require --state-db")
+
+    def export(path):
+        db = Catalog("sqlite:///" + str(path))
+        db.init(public_only=True)
         client = TMDBClient(Settings.from_env().tmdb_access_token)
-        with tempfile.TemporaryDirectory() as tmp:
-            db = Catalog("sqlite:///" + str(Path(tmp) / "public_catalog.db"))
-            db.init()
-            # Include top-rated classics and regional cinema alongside popular
-            # releases. All records come from the provider, never fixtures.
-            for pages, options in [(args.pages, {}), (5, {"sort_by": "vote_average.desc"}),
-                                   (5, {"original_language": "ta"}), (5, {"original_language": "hi"})]:
-                for movies in client.pages(pages, **options):
-                    db.upsert(movies)
-            data = snapshot(db.semantic_movies("tmdb"))
+        cursor, report = scan(db, client, public_feeds(args.pages), budget=args.page_budget, new_cycle=not args.resume)
+        print("TMDB ingestion " + json.dumps(report, sort_keys=True))
+        if args.checkpoint_only:
+            return
+        if not cursor.completed:
+            raise ValueError("Catalog scan is incomplete; rerun with --resume. No snapshot was published.")
+        data = snapshot(IngestionStore(db).cohort(cursor))
+        data["updated_at"] = datetime.fromtimestamp(cursor.updated_at, timezone.utc).isoformat()
+        data["ingestion"] = {"method": "checkpointed-discovery-delta-v1", "completed": True,
+                             **{key: report[key] for key in ("generation", "pages", "received", "inserted", "updated", "unchanged", "duplicates")}}
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        # Replace only after a complete, serializable snapshot has been written.
+        temporary = args.output.with_suffix(args.output.suffix + ".tmp")
+        temporary.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        temporary.replace(args.output)
         print(f"Exported {len(data['movies'])} verified TMDB records; no private data included.")
-    except (TMDBError, ValueError) as exc:
+
+    try:
+        if args.state_db is not None:
+            export(args.state_db)
+        else:
+            with tempfile.TemporaryDirectory() as tmp:
+                export(Path(tmp) / "public_catalog.db")
+    except (TMDBError, CheckpointConflict, ValueError) as exc:
         parser.exit(1, f"{exc}\n")
 
 

@@ -1,5 +1,6 @@
 """Persistence and catalog queries; SQLite locally, PostgreSQL optionally."""
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 import sqlite3
 
@@ -73,9 +74,15 @@ class Catalog:
             sql = sql.replace("?", "%s")
         return conn.execute(sql, params)
 
-    def init(self):
+    def init(self, *, public_only=False):
+        if public_only and self.postgres:
+            raise ValueError("Public checkpoint storage must be a dedicated SQLite database")
         with self.connection() as conn:
-            for statement in (*SCHEMA, *PROFILE_SCHEMA):
+            if public_only:
+                tables = {row[0] for row in self.execute(conn, "SELECT name FROM sqlite_master WHERE type='table'")}
+                if tables & {"profiles", "sessions", "preferences"}:
+                    raise ValueError("Refusing to use an account database as a public checkpoint")
+            for statement in (*SCHEMA, *(() if public_only else PROFILE_SCHEMA)):
                 self.execute(conn, statement)
             self.execute(conn, "INSERT INTO catalog_revision(id, revision) VALUES (1, 0) ON CONFLICT(id) DO NOTHING")
             # Non-destructive migration for databases created in Phases 1-5.
@@ -84,26 +91,57 @@ class Catalog:
             elif "backdrop_path" not in {row[1] for row in self.execute(conn, "PRAGMA table_info(movies)")}:
                 self.execute(conn, "ALTER TABLE movies ADD COLUMN backdrop_path TEXT")
 
-    def upsert(self, movies: list[Movie]) -> int:
-        with self.connection() as conn:
-            for movie in movies:
-                self.execute(conn, """
-                    INSERT INTO movies(id, title, overview, release_year, rating,
-                                       vote_count, poster_path, source, backdrop_path)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(id) DO UPDATE SET
-                        title=excluded.title, overview=excluded.overview,
-                        release_year=excluded.release_year, rating=excluded.rating,
-                        vote_count=excluded.vote_count, poster_path=excluded.poster_path,
-                        source=excluded.source, backdrop_path=excluded.backdrop_path
-                    """, (movie.id, movie.title, movie.overview, movie.release_year,
-                          movie.rating, movie.vote_count, movie.poster_path, movie.source, movie.backdrop_path))
+    def lock_catalog(self, conn):
+        """Serialize catalog writers, including checkpoint commits."""
+        if self.postgres:
+            self.execute(conn, "SELECT revision FROM catalog_revision WHERE id=1 FOR UPDATE").fetchone()
+        else:
+            self.execute(conn, "BEGIN IMMEDIATE")
+
+    def apply_movies(self, conn, movies: list[Movie]) -> dict[str, int]:
+        """Apply a de-duplicated delta in an existing locked transaction."""
+        unique = {m.id: replace(m, genres=tuple(sorted(set(m.genres)))) for m in movies}
+        existing = {}
+        ids = list(unique)
+        for offset in range(0, len(ids), 500):
+            batch = ids[offset:offset + 500]
+            placeholders = ",".join("?" for _ in batch)
+            rows = self.execute(conn, f"SELECT * FROM movies WHERE id IN ({placeholders})", batch).fetchall()
+            existing.update({m.id: m for m in self._attach_genres(conn, rows)})
+        stats = {"received": len(movies), "inserted": 0, "updated": 0,
+                 "unchanged": 0, "duplicates": len(movies) - len(unique)}
+        for movie in unique.values():
+            previous = existing.get(movie.id)
+            if previous == movie:
+                stats["unchanged"] += 1
+                continue
+            if previous is not None and previous.source != movie.source:
+                raise ValueError("Movie ID belongs to a different catalog source")
+            self.execute(conn, """
+                INSERT INTO movies(id, title, overview, release_year, rating,
+                                   vote_count, poster_path, source, backdrop_path)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    title=excluded.title, overview=excluded.overview,
+                    release_year=excluded.release_year, rating=excluded.rating,
+                    vote_count=excluded.vote_count, poster_path=excluded.poster_path,
+                    source=excluded.source, backdrop_path=excluded.backdrop_path
+                """, (movie.id, movie.title, movie.overview, movie.release_year,
+                      movie.rating, movie.vote_count, movie.poster_path, movie.source, movie.backdrop_path))
+            if previous is None or previous.genres != movie.genres:
                 self.execute(conn, "DELETE FROM movie_genres WHERE movie_id=?", (movie.id,))
-                for genre in sorted(set(movie.genres)):
+                for genre in movie.genres:
                     self.execute(conn, "INSERT INTO movie_genres(movie_id, genre) VALUES (?, ?)",
                                  (movie.id, genre))
-            if movies:
-                self.execute(conn, "UPDATE catalog_revision SET revision=revision+1 WHERE id=1")
+            stats["inserted" if previous is None else "updated"] += 1
+        if stats["inserted"] or stats["updated"]:
+            self.execute(conn, "UPDATE catalog_revision SET revision=revision+1 WHERE id=1")
+        return stats
+
+    def upsert(self, movies: list[Movie]) -> int:
+        with self.connection() as conn:
+            self.lock_catalog(conn)
+            self.apply_movies(conn, movies)
         return len(movies)
 
     def _movie(self, row, genres) -> Movie:

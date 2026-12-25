@@ -64,7 +64,14 @@ jobs:
           path: build/screenshots/
           if-no-files-found: ignore
           retention-days: 7
-      - name: Import real TMDB metadata into temporary SQLite and export the catalog
+      - name: Restore public metadata-only ingestion checkpoint
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: build/tmdb-ingest/public.sqlite3
+          key: tmdb-public-checkpoint-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: tmdb-public-checkpoint-v1-
+      - name: Resume real TMDB ingestion and atomically export the completed cohort
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           TMDB_ACCESS_TOKEN: ${{ secrets.TMDB_ACCESS_TOKEN }}
@@ -73,7 +80,11 @@ jobs:
             echo 'Missing private repository Actions secret TMDB_ACCESS_TOKEN. No public deployment was made.' >&2
             exit 1
           fi
-          python -m cinemind.export_tmdb_catalog --pages 20 --output frontend/dist-catalog/catalog.json
+          # Deliberately stop after three pages and restart in a new process.
+          # The second invocation must resume the same durable generation.
+          python -m cinemind.export_tmdb_catalog --pages 20 --state-db build/tmdb-ingest/public.sqlite3 --page-budget 3 --checkpoint-only --output frontend/dist-catalog/catalog.json
+          python -m cinemind.export_tmdb_catalog --pages 20 --state-db build/tmdb-ingest/public.sqlite3 --resume --output frontend/dist-catalog/catalog.json
+          python -m scripts.verify_ingestion --state-db build/tmdb-ingest/public.sqlite3 --pages 20
       - name: Retrieve licensed pinned MovieLens data for item associations
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/checkout@v4
@@ -113,6 +124,12 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist-catalog
+      - name: Save validated public metadata checkpoint for subsequent releases
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: build/tmdb-ingest/public.sqlite3
+          key: tmdb-public-checkpoint-v1-${{ github.run_id }}-${{ github.run_attempt }}
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: tests

@@ -15,6 +15,11 @@ def main(url):
     assert data["source"] == "tmdb" and len(data["movies"]) >= 100
     assert all(m["id"] > 0 and m["source"] == "tmdb" for m in data["movies"])
     assert len(data["vectors"]) == len(data["movies"])
+    ingestion = data["ingestion"]
+    assert ingestion["method"] == "checkpointed-discovery-delta-v1" and ingestion["completed"] is True
+    assert ingestion["generation"] >= 1 and 1 <= ingestion["pages"] <= 35
+    assert ingestion["received"] >= len(data["movies"])
+    assert ingestion["received"] == sum(ingestion[k] for k in ("inserted", "updated", "unchanged", "duplicates"))
     assert any(m["poster_url"] for m in data["movies"])
     model = data["collaborative"]
     catalog_ids = {m["id"] for m in data["movies"]}

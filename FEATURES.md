@@ -89,7 +89,7 @@ Persist per-feed scan generations, page checkpoints and cohort membership using 
 | [28 – Schema migrations](docs/phase-28.md) | Transactional version/checksum ledger, concurrent startup serialization, non-destructive legacy adoption, SQLite/PostgreSQL tests. |
 | [29 – Security](docs/phase-29.md) | Origin/Fetch Metadata and length guards, strict Pages file and data allowlists, exact-secret scan and read-only public checkpoint inspection. |
 
-Release evidence pending integrated CI; no production throughput or comprehensive security certification is claimed.
+**Verified release:** [CI run 51792252868](https://github.com/Voltrezzz/Cinemind/actions/runs/51792252868) deployed 638 real movies; 107 distinct Python and 28 JavaScript tests, PostgreSQL 16, all builds, Chromium, provenance and privacy gates passed. The isolated HTTP test succeeded on 150/150 requests; at concurrency four it measured 330.83 requests/s and 10.591 ms median latency on the CI runner. The warm checkpoint migrated and reused all 638 fresh detail records without detail requests, with 680/700 discovery records unchanged. The privacy guard verified six public files (2,648,585 bytes), exact token absence and seven catalog-only SQLite tables. [Initial measured report](docs/evaluation/phases-25-29-initial-release.json). Small-sample p95 was subsequently corrected to nearest-rank and [remeasurement](https://github.com/Voltrezzz/Cinemind/actions/runs/51792701646) was triggered; initial p95 values are superseded, not used for claims. No production throughput or comprehensive security certification is claimed.
 
 ## Approved implementation roadmap
 
@@ -101,7 +101,7 @@ The next commits prioritize actual engineering over UI decorations. Planned item
 | Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction (implemented, tested and deployed; catalog/fixture diagnostics documented). |
 | Backend | C1 incremental ingestion, C2 enriched catalog, C3 layered caching, C4 revision-bound keyset pagination, C7 ANN benchmark (implemented, tested, release verified; ANN experimental); C10 production backend when hosting is approved. |
 | DSA | D1 top-k heap (ANN evaluation top-k); D2 inverted index (Phase 14); D3 graph traversal (Phase 15); D6 group rank aggregation (Phase 24); D7 LRU caching (Phase 21). |
-| Engineering | E1 bounded HTTP load tests; E5 dataset/model release provenance; E2 ADRs; E3 migrations; E4 security controls and automated release gates (implemented; integrated release verification pending). |
+| Engineering | E1 bounded HTTP load tests; E5 dataset/model release provenance; E2 ADRs; E3 migrations; E4 security controls and automated release gates (implemented, initial integrated release verified). |
 
 ## Recruiter verification
 

@@ -12,6 +12,7 @@ from .catalog import Catalog
 from .config import Settings
 from .recommendation import METHOD
 from .cache import CatalogModelCache, CatalogResponseCache
+from .cursor import StaleCursor
 from .security import SecurityMiddleware
 from .semantic import MODEL_ID, SEMANTIC_METHOD, SemanticSearch, SemanticUnavailable
 from .profiles import Profiles, SESSION_SECONDS
@@ -138,6 +139,16 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
     def catalog_status():
         counts = db.source_counts()
         return {"counts": counts, "active_source": "tmdb" if counts["tmdb"] else "demo" if counts["demo"] else None}
+
+    @app.get("/api/catalog/feed")
+    def catalog_feed(source: Literal["tmdb", "demo"] = "tmdb", limit: int = Query(100, ge=1, le=100),
+                     cursor: str | None = Query(None, max_length=200)):
+        try:
+            return db.feed(source, limit, cursor)
+        except StaleCursor as exc:
+            raise HTTPException(409, str(exc)) from None
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
 
     @app.get("/api/movies")
     def movies(q: str = Query("", max_length=200),

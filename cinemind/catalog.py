@@ -5,6 +5,7 @@ from pathlib import Path
 import sqlite3
 
 from .models import Movie
+from .cursor import encode_cursor, decode_cursor
 from .profiles import SCHEMA as PROFILE_SCHEMA
 
 
@@ -273,3 +274,21 @@ class Catalog:
         return {"items": [m.as_dict() for m in movies], "total": count,
                 "page": page, "page_size": page_size,
                 "total_pages": (count + page_size - 1) // page_size}
+
+    def feed(self, source, limit=100, cursor=None):
+        """Keyset scan over the existing source/votes/id composite index, no OFFSET or COUNT."""
+        if source not in {"tmdb", "demo"} or type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("Invalid feed source or limit")
+        with self.connection() as conn:
+            self.execute(conn, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY" if self.postgres else "BEGIN")
+            revision = self.execute(conn, "SELECT revision FROM catalog_revision WHERE id=1").fetchone()[0]
+            clauses, params = ["source=?"], [source]
+            if cursor is not None:
+                votes, movie_id = decode_cursor(cursor, source, revision)
+                # Leading range condition allows a seek even for mixed DESC/ASC order.
+                clauses.append("vote_count<=? AND (vote_count<? OR (vote_count=? AND id>?))")
+                params.extend([votes, votes, votes, movie_id])
+            rows = self.execute(conn, f"SELECT * FROM movies WHERE {' AND '.join(clauses)} ORDER BY vote_count DESC,id ASC LIMIT ?", [*params, limit+1]).fetchall()
+            movies = self._attach_genres(conn, rows[:limit])
+            next_cursor = encode_cursor(source, revision, movies[-1].vote_count, movies[-1].id) if len(rows)>limit else None
+        return {"items": [m.as_dict() for m in movies], "next_cursor": next_cursor, "revision": revision}

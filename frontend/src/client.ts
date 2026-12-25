@@ -60,13 +60,13 @@ async function discoveryCatalog(source: Source,signal?:AbortSignal) {
   if(isStatic) return {movies:source===staticSource?(await staticData()).movies:[],truncated:false};
   const cached=discoveryCache.get(source);
   if(cached&&Date.now()<cached.expires)return cached.value;
-  const load=(page:number)=>request<CatalogPage>(`/api/movies?${query({source,sort:'popular',page_size:'100',page:String(page)})}`,signal);
-  const first=await load(1), movies=[...first.items];
-  for(let start=2;start<=Math.min(20,first.total_pages);start+=4){
-    const batch=await Promise.all(Array.from({length:Math.min(4,Math.min(20,first.total_pages)-start+1)},(_,i)=>load(start+i)));
-    for(const p of batch)movies.push(...p.items);
+  const movies:Movie[]=[];
+  let cursor:string|null=null;
+  for(let page=0;page<20;page++){
+    const part=await request<{items:Movie[];next_cursor:string|null;revision:number}>(`/api/catalog/feed?${query({source,limit:'100',cursor:cursor??''})}`,signal);
+    movies.push(...part.items);cursor=part.next_cursor;if(!cursor)break;
   }
-  const result={movies:[...new Map(movies.map(m=>[m.id,m])).values()],truncated:first.total>2000};
+  const result={movies,truncated:cursor!==null};
   discoveryCache.set(source,{expires:Date.now()+60_000,value:result});return result;
 }
 

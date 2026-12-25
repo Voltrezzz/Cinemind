@@ -70,7 +70,7 @@ export function createHybridSearch(denseSearch){
     try{
       // Rank the whole snapshot once so hard metadata filters can be applied
       // before the two top-50 channel lists are fused, without re-embedding.
-      const dense=(await denseSearch(movies,query,movies.length,onProgress)).filter(row=>!allowed||allowed.has(row.movie.id));
+      const dense=(await denseSearch(movies,query,movies.length,onProgress,signal)).filter(row=>!allowed||allowed.has(row.movie.id));
       if(signal?.aborted)throw new DOMException('Aborted','AbortError');
       return {method:SEARCH_METHOD,mode:'hybrid',items:fuseRanks(lexical,dense,limit)};
     }catch(error){

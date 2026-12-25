@@ -181,6 +181,10 @@ uv run uvicorn cinemind.api:app --reload
 
 Each import updates existing records by TMDB ID rather than creating duplicates. Imports intentionally cap pages per run at 50; already persisted pages remain available if a later request fails. Search covers imported movies, not the entire TMDB catalog. The token stays on the server; real poster images come from TMDB's image service.
 
+## Film diary and shared accounts
+
+The public Pages build supports half-star ratings and a separate Watched category in browser storage. The full React/FastAPI deployment additionally supports persistent personal accounts, mutual friend requests, watched/rated activity, explicit film suggestions and anonymous community rating histograms. These need a persistent database and an HTTPS-hosted same-origin server; GitHub Pages by itself cannot share state between users. See [Phase 30](docs/phase-30-social-and-search.md).
+
 ## PostgreSQL (optional)
 
 SQLite is the zero-setup development default. To use the PostgreSQL adapter, install Docker and the optional Python dependency, then choose a local password. Use a URL-safe password for the connection string (or URL-encode its special characters).

@@ -1,5 +1,5 @@
 import { previewRequest } from '../../web/preview.mjs';
-import { createBrowserSearch } from '../../web/semantic.mjs';
+import { createWorkerSearch } from '../../web/semantic_worker_client.mjs';
 import { createHybridSearch } from '../../web/search_engine.mjs';
 import { graphFor } from '../../web/knowledge_graph.mjs';
 import { discoveryTurn } from '../../web/discovery.mjs';
@@ -10,7 +10,7 @@ import { matrixAvailable, rankMatrix } from '../../web/matrix.mjs';
 import { hybridAvailable, rankHybrid } from '../../web/hybrid.mjs';
 import { learnedAvailable, rankLearned } from '../../web/learning_to_rank.mjs';
 import { rankGroup } from '../../web/group.mjs';
-import type { GroupItem } from './types';
+import type { GroupItem, CommunityRatings, SocialData, FriendAction } from './types';
 import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, SearchMode, SearchResult, GraphItem, DiscoveryState, DiscoveryReply, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem, MatrixResult, HybridResult } from './types';
 
 // Static catalog modes run in the browser; the normal build uses FastAPI.
@@ -29,7 +29,7 @@ async function loadCatalog(): Promise<CatalogData> {
   return data;
 }
 const staticData = () => staticPromise ??= loadCatalog().catch(error => { staticPromise = undefined; throw error; });
-const searchLocal = createBrowserSearch() as unknown as (movies: Movie[], q: string, limit: number, progress: (s: string) => void) => Promise<SemanticItem[]>;
+const searchLocal = createWorkerSearch(() => new Worker(new URL('./semanticWorker.ts', import.meta.url), {type:'module'})) as unknown as (movies: Movie[], q: string, limit: number, progress: (s: string) => void, signal?:AbortSignal) => Promise<SemanticItem[]>;
 const hybridSearch = createHybridSearch(searchLocal) as unknown as (movies: Movie[], q: string, options: {limit: number; mode: SearchMode; onProgress: (s:string)=>void; signal?:AbortSignal; allowed?:Set<number>})=>Promise<SearchResult>;
 
 async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -126,6 +126,19 @@ export const client = {
     return privateRequest(`/api/auth/${mode}`, 'POST', { username, password });
   },
   async signOut(): Promise<void> { await privateRequest('/api/auth/logout', 'POST'); },
+  async communityRatings(id:number, signal?:AbortSignal):Promise<CommunityRatings|null> {
+    if(isStatic)return null;
+    const response=await fetch('/api/movies/'+id+'/community-ratings',{signal,cache:'no-store'});
+    if(!response.ok)throw new Error('Could not load community ratings');
+    return response.json();
+  },
+  social():Promise<SocialData> { return privateRequest('/api/me/social'); },
+  async friend(username:string,action:FriendAction):Promise<void> {
+    await privateRequest('/api/me/friends','POST',{username,action});
+  },
+  async suggestFilm(username:string,movie_id:number):Promise<void> {
+    await privateRequest('/api/me/suggestions','POST',{username,movie_id});
+  },
   async library(): Promise<LibraryItem[]> {
     if (isStatic) {
       const prefs = readPreferences(localStorage, staticSource) as Preferences;

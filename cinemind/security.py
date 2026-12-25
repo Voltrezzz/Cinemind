@@ -20,7 +20,7 @@ def _origin(value):
     except (UnicodeError,ValueError):return None
 
 
-def same_origin_action(scope,headers):
+def same_origin_action(scope,headers,public_origin=None):
     """Accept same-origin browser writes or explicit non-browser clients, never forwarded host claims."""
     fetch=[v for k,v in headers if k.lower()==b"sec-fetch-site"]
     if fetch and (len(fetch)!=1 or fetch[0] not in {b"same-origin",b"none"}):return False
@@ -28,7 +28,7 @@ def same_origin_action(scope,headers):
     if not origins:return True
     hosts=[v for k,v in headers if k.lower()==b"host"]
     if len(origins)!=1 or len(hosts)!=1:return False
-    expected=_origin(scope.get("scheme","http").encode("ascii")+b"://"+hosts[0])
+    expected=public_origin or _origin(scope.get("scheme","http").encode("ascii")+b"://"+hosts[0])
     return expected is not None and _origin(origins[0])==expected
 
 
@@ -61,8 +61,11 @@ class SlidingWindowLimiter:
 class SecurityMiddleware:
     BODY_LIMIT = 16 * 1024
 
-    def __init__(self, app, limiter=None):
+    def __init__(self, app, limiter=None, public_origin=""):
         self.app = app
+        self.public_origin = _origin(public_origin.encode("ascii")) if public_origin else None
+        if public_origin and (not self.public_origin or self.public_origin[0]!="https"):
+            raise ValueError("CINEMIND_PUBLIC_ORIGIN must be an exact HTTPS origin")
         self.limiter = limiter if limiter is not None else SlidingWindowLimiter()
 
     async def __call__(self, scope, receive, send):
@@ -115,7 +118,7 @@ class SecurityMiddleware:
                 return
 
         if private and method not in {"GET", "HEAD", "OPTIONS"}:
-            if [value for key, value in headers if key.lower() == b"x-cinemind-action"] != [b"1"] or not same_origin_action(scope,headers):
+            if [value for key, value in headers if key.lower() == b"x-cinemind-action"] != [b"1"] or not same_origin_action(scope,headers,self.public_origin):
                 await reject(403)
                 return
         if api and method in {"POST", "PUT", "PATCH", "DELETE"}:

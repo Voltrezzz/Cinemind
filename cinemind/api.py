@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, StrictBool, StrictInt
+from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 
 from .catalog import Catalog
 from .config import Settings
@@ -28,8 +28,19 @@ class Credentials(BaseModel):
 
 
 class Preference(BaseModel):
-    rating: StrictInt | None = Field(ge=1, le=5)
+    rating: StrictFloat | StrictInt | None = Field(ge=0.5, le=5, multiple_of=0.5)
     watchlisted: StrictBool
+    seen: StrictBool | None = None
+
+
+class FriendAction(BaseModel):
+    username: str = Field(min_length=3,max_length=32)
+    action: Literal["request","accept","remove"]
+
+
+class FilmSuggestion(BaseModel):
+    username: str = Field(min_length=3,max_length=32)
+    movie_id: StrictInt
 
 
 def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None = None,
@@ -47,7 +58,7 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
         yield
 
     app = FastAPI(title="Cinemind Catalog API", version="0.7.0", lifespan=lifespan)
-    app.add_middleware(SecurityMiddleware)
+    app.add_middleware(SecurityMiddleware,public_origin=settings.public_origin)
     root = Path(__file__).resolve().parents[1]
     static = root / "web"
     frontend = root / "frontend" / "dist"
@@ -66,7 +77,7 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
         profiles.logout(request.cookies.get(COOKIE))
         token = profiles.create_session(profile["id"])
         response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True,
-                            secure=settings.secure_cookies or request.url.scheme == "https", samesite="strict", path="/")
+                            secure=settings.secure_cookies or bool(settings.public_origin) or request.url.scheme == "https", samesite="strict", path="/")
         return {"username": profile["username"]}
 
     @app.post("/api/auth/register", status_code=201)
@@ -88,7 +99,7 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
     def logout(request: Request, response: Response):
         profiles.logout(request.cookies.get(COOKIE))
         response.delete_cookie(COOKIE, path="/", httponly=True,
-                               secure=settings.secure_cookies or request.url.scheme == "https", samesite="strict")
+                               secure=settings.secure_cookies or bool(settings.public_origin) or request.url.scheme == "https", samesite="strict")
         return {"status": "signed out"}
 
     @app.get("/api/me")
@@ -108,10 +119,49 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
     def save_preference(movie_id: int, body: Preference, request: Request):
         profile = require_profile(request)
         try:
-            profiles.save(profile["id"], movie_id, body.rating, body.watchlisted)
+            return profiles.save(profile["id"], movie_id, body.rating, body.watchlisted, body.seen)
         except KeyError:
             raise HTTPException(404, "Movie not found") from None
-        return {"rating": body.rating, "watchlisted": body.watchlisted}
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from None
+
+    @app.get("/api/movies/{movie_id}/community-ratings")
+    def community_ratings(movie_id: int, response: Response):
+        response.headers["Cache-Control"]="no-store"
+        try:
+            return profiles.community_ratings(movie_id)
+        except KeyError:
+            raise HTTPException(404,"Movie not found") from None
+
+    @app.get("/api/me/social")
+    def social(request: Request):
+        profile=require_profile(request)
+        data=profiles.social(profile["id"])
+        ids={row["movie_id"] for kind in ("activity","suggestions") for row in data[kind]}
+        movies=db.get_many(ids)
+        for kind in ("activity","suggestions"):
+            data[kind]=[{**row,"movie":movies[row["movie_id"]].as_dict()} for row in data[kind] if row["movie_id"] in movies]
+        return data
+
+    @app.post("/api/me/friends")
+    def friend_action(body: FriendAction, request: Request):
+        profile=require_profile(request)
+        try:
+            profiles.friend_action(profile["id"],body.username,body.action)
+        except ValueError as exc:
+            raise HTTPException(400,str(exc)) from None
+        return {"status":"ok"}
+
+    @app.post("/api/me/suggestions")
+    def suggest(body: FilmSuggestion, request: Request):
+        profile=require_profile(request)
+        try:
+            profiles.suggest(profile["id"],body.username,body.movie_id)
+        except ValueError as exc:
+            raise HTTPException(400,str(exc)) from None
+        except KeyError:
+            raise HTTPException(404,"Movie not found") from None
+        return {"status":"ok"}
 
     @app.get("/api/me/recommendations")
     def personalized(request: Request, limit: int = Query(10, ge=1, le=50),

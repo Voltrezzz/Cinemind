@@ -33,7 +33,8 @@ def migration_plan(public_only=False):
     plan=(Migration("catalog",1,(*SCHEMA,"INSERT INTO catalog_revision(id,revision) VALUES (1,0) ON CONFLICT(id) DO NOTHING")),
           Migration("catalog",2,(),legacy_backdrop=True),
           Migration("catalog",3,(*INGESTION_SCHEMA,ENRICHMENT_SCHEMA)))
-    return plan if public_only else (*plan,Migration("account",1,ACCOUNT_SCHEMA))
+    from .profiles import SOCIAL_SCHEMA
+    return plan if public_only else (*plan,Migration("account",1,ACCOUNT_SCHEMA),Migration("account",2,SOCIAL_SCHEMA))
 
 
 def apply_plan(db, conn, plan):
@@ -69,5 +70,5 @@ def migrate(db,*,public_only=False):
         else:db.execute(conn,"BEGIN IMMEDIATE")
         if public_only:
             tables={r[0] for r in db.execute(conn,"SELECT name FROM sqlite_master WHERE type='table'")}
-            if tables & {"profiles","sessions","preferences"}:raise ValueError("Refusing to use an account database as a public checkpoint")
+            if tables & {"profiles","sessions","preferences","friendships","film_suggestions","preferences_v1_legacy"}:raise ValueError("Refusing to use an account database as a public checkpoint")
         return apply_plan(db,conn,migration_plan(public_only))

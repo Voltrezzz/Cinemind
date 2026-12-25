@@ -37,10 +37,22 @@ class APITests(unittest.TestCase):
                 self.assertEqual(a.get("/api/me/preferences").json()["items"][0]["rating"], 5)
                 self.assertTrue(a.get("/api/me/recommendations").json()["personalized"])
                 self.assertFalse(b.get("/api/me/recommendations").json()["personalized"])
+                self.assertEqual(a.put("/api/me/preferences/-1", json={"rating":3.5,"watchlisted":True,"seen":True},headers=headers).status_code,200)
+                self.assertEqual(a.put("/api/me/preferences/-1", json={"rating":3.2,"watchlisted":True,"seen":True},headers=headers).status_code,422)
+                self.assertEqual(b.put("/api/me/preferences/-1", json={"rating":4.5,"watchlisted":False,"seen":True},headers=headers).status_code,200)
+                self.assertEqual(a.get("/api/movies/-1/community-ratings").json()["mean"],4)
+                self.assertEqual(a.post("/api/me/friends",json={"username":"viewer_b","action":"request"},headers=headers).status_code,200)
+                self.assertEqual(a.get("/api/me/social").json()["activity"],[])
+                self.assertEqual(b.post("/api/me/friends",json={"username":"viewer_a","action":"accept"},headers=headers).status_code,200)
+                self.assertEqual(a.get("/api/me/social").json()["activity"][0]["rating"],4.5)
+                self.assertEqual(b.post("/api/me/suggestions",json={"username":"viewer_a","movie_id":-1},headers=headers).status_code,200)
+                self.assertEqual(a.get("/api/me/social").json()["suggestions"][0]["movie"]["id"],-1)
+                self.assertEqual(a.get("/api/me/social").headers["cache-control"],"no-store")
                 self.assertEqual(a.post("/api/auth/logout", headers=headers).status_code, 200)
                 self.assertEqual(a.get("/api/me/preferences").status_code, 401)
                 self.assertEqual(a.post("/api/auth/login", json=creds, headers=headers).status_code, 200)
-                self.assertEqual(a.get("/api/me/preferences").json()["items"][0]["rating"], 5)
+                self.assertEqual(a.get("/api/me/preferences").json()["items"][0]["rating"], 3.5)
+                self.assertTrue(a.get("/api/me/preferences").json()["items"][0]["seen"])
 
     def test_catalog_routes(self):
         from fastapi.testclient import TestClient

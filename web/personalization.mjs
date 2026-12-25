@@ -2,6 +2,7 @@
 import {similarity, pairEvidence} from './vector_catalog.mjs';
 export const STORAGE_KEY = "cinemind.demo.preferences.v1";
 const REAL_KEY = "cinemind.tmdb.preferences.v1";
+const validRating = rating => rating === null || (Number.isFinite(rating) && Number.isInteger(rating*2) && rating >= .5 && rating <= 5);
 const storageKey = source => source === 'tmdb' ? REAL_KEY : STORAGE_KEY;
 const validId = (id, source) => source === 'tmdb' ? /^[1-9]\d*$/.test(id) : /^-[1-9]\d*$/.test(id);
 
@@ -12,18 +13,19 @@ export function readPreferences(storage, source = 'demo') {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid saved profile");
   return Object.fromEntries(Object.entries(value).filter(([id, pref]) =>
     validId(id, source) && pref && typeof pref.watchlisted === "boolean" &&
-    (pref.rating === null || (Number.isInteger(pref.rating) && pref.rating >= 1 && pref.rating <= 5)) &&
-    (pref.rating !== null || pref.watchlisted)));
+    validRating(pref.rating) && (pref.seen===undefined || typeof pref.seen==="boolean") &&
+    (pref.rating !== null || pref.watchlisted || pref.seen===true)));
 }
 
 export function savePreference(storage, id, preference, source = 'demo') {
   if (!Number.isInteger(id) || !validId(String(id), source) || typeof preference.watchlisted !== "boolean" ||
-      (preference.rating !== null && (!Number.isInteger(preference.rating) || preference.rating < 1 || preference.rating > 5))) {
+      (!validRating(preference.rating) || (preference.seen!==undefined && typeof preference.seen!=="boolean"))) {
     throw new Error("Invalid catalog preference");
   }
   const prefs = readPreferences(storage, source);
-  if (preference.rating === null && !preference.watchlisted) delete prefs[id];
-  else prefs[id] = preference;
+  const next = {...prefs[id],...preference};
+  if (next.rating === null && !next.watchlisted && !next.seen) delete prefs[id];
+  else prefs[id] = next;
   storage.setItem(storageKey(source), JSON.stringify(prefs));
   return prefs;
 }

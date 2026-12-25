@@ -14,9 +14,9 @@ class MigrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             url='sqlite:///'+str(Path(tmp)/'db.sqlite3');db=Catalog(url)
             with ThreadPoolExecutor(max_workers=4) as pool:results=list(pool.map(lambda _:Catalog(url).init(),range(4)))
-            self.assertEqual(sum(len(r) for r in results),4)
+            self.assertEqual(sum(len(r) for r in results),5)
             db.upsert(DEMO_MOVIES);self.assertEqual(db.init(),[]);self.assertEqual(db.get(-1),DEMO_MOVIES[0])
-            with db.connection() as conn:self.assertEqual(db.execute(conn,'SELECT COUNT(*) FROM schema_migrations').fetchone()[0],4)
+            with db.connection() as conn:self.assertEqual(db.execute(conn,'SELECT COUNT(*) FROM schema_migrations').fetchone()[0],5)
 
     def test_public_legacy_and_privacy(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -50,3 +50,19 @@ class MigrationTests(unittest.TestCase):
         with db.connection() as conn:
             rows=db.execute(conn,'SELECT namespace,version,checksum FROM schema_migrations').fetchall()
         self.assertEqual({(n,v):c for n,v,c in rows},{(m.namespace,m.version):m.checksum for m in migration_plan()})
+        # Account changes use the same migration ledger on PostgreSQL. Exercise
+        # the new REAL rating constraint and friendship joins on the CI service.
+        from cinemind.profiles import Profiles
+        from secrets import token_hex
+        db.upsert(DEMO_MOVIES);p=Profiles(db);suffix=token_hex(4)
+        a=p.register('alice_'+suffix,'fixture-password-123');b=p.register('bob_'+suffix,'fixture-password-123')
+        try:
+            p.save(b['id'],-1,4.5,False,True)
+            p.friend_action(a['id'],b['username'],'request')
+            self.assertEqual(p.social(a['id'])['activity'],[])
+            p.friend_action(b['id'],a['username'],'accept')
+            self.assertEqual(p.social(a['id'])['activity'][0]['rating'],4.5)
+            p.suggest(b['id'],a['username'],-1)
+            self.assertEqual(p.social(a['id'])['suggestions'][0]['movie_id'],-1)
+        finally:
+            with db.connection() as conn:db.execute(conn,'DELETE FROM profiles WHERE id IN (?,?)',(a['id'],b['id']))

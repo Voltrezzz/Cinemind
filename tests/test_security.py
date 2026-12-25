@@ -78,3 +78,10 @@ class SecurityTests(unittest.TestCase):
             self.assertEqual(self.run_request(guard,path,'POST',base+headers,(b'{}',))[0]['status'],403)
         for length,status in ((b'99999',413),(b'-1',400),(b'3',400)):
             self.assertEqual(self.run_request(guard,path,'POST',base+[(b'content-length',length)],(b'{}',))[0]['status'],status)
+
+    def test_explicit_https_origin_for_tls_terminating_host(self):
+        guard=SecurityMiddleware(self.echo,public_origin='https://cinema.example')
+        path='/api/me/friends';base=[(b'x-cinemind-action',b'1'),(b'host',b'internal:8000')]
+        self.assertEqual(self.run_request(guard,path,'POST',base+[(b'origin',b'https://cinema.example'),(b'sec-fetch-site',b'same-origin')],(b'{}',))[0]['status'],200)
+        self.assertEqual(self.run_request(guard,path,'POST',base+[(b'origin',b'https://evil.example'),(b'x-forwarded-host',b'cinema.example')],(b'{}',))[0]['status'],403)
+        with self.assertRaises(ValueError):SecurityMiddleware(self.echo,public_origin='http://cinema.example')

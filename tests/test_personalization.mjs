@@ -43,3 +43,17 @@ test('ranking responds to preferences and excludes known films', () => {
   assert.equal(disliked.items.find(item => item.movie.id === -4).evidence[0].direction, 'negative');
   assert.throws(() => rankPreview(data, {}, 0));
 });
+
+test('half ratings and watched-only entries survive reload and independent clearing',()=>{
+  const store=storage();
+  savePreference(store,-1,{rating:3.5,watchlisted:false,seen:true});
+  savePreference(store,-2,{rating:null,watchlisted:false,seen:true});
+  assert.equal(readPreferences(store)[-1].rating,3.5);
+  assert.equal(readPreferences(store)[-2].seen,true);
+  savePreference(store,-1,{rating:null,watchlisted:false,seen:true});
+  assert.equal(readPreferences(store)[-1].seen,true);
+  assert.ok(!rankPreview(data,readPreferences(store)).items.some(row=>row.movie.id===-2));
+  savePreference(store,-1,{rating:null,watchlisted:false,seen:false});
+  assert.equal(readPreferences(store)[-1],undefined);
+  for(const rating of [3.2,5.5,0,true])assert.throws(()=>savePreference(store,-1,{rating,watchlisted:false,seen:false}));
+});

@@ -31,11 +31,13 @@ export function createBrowserSearch(load = async onProgress => {
   const {pipeline, env} = await import(/* @vite-ignore */ LIBRARY);
   env.allowLocalModels = false;
   env.useBrowserCache = true;
+  if (env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = 1;
   return pipeline("feature-extraction", JS_MODEL, {
     device: "wasm", dtype: "q8",
     progress_callback: event => {
       if (event.status === "progress" && event.file?.endsWith(".onnx")) {
-        onProgress("Downloading AI model… " + Math.round(event.progress || 0) + "%");
+        const percent = Math.round(event.progress || 0);
+        onProgress(percent >= 100 ? "Download complete. Initializing the AI model." : "Downloading AI model. " + percent + "%");
       }
     },
   });

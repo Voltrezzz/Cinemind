@@ -3,11 +3,12 @@ import type { FormEvent } from 'react';
 import { client, isDemo, isCatalog, isStatic } from './client';
 import { AudienceRating, emptyPreference, MovieCard, MovieDialog, Poster } from './components';
 import { GroupNight } from './GroupNight';
+import { SocialPanel } from './SocialPanel';
 import type { CardResult, CatalogStatus, DiscoveryState, Filters, Movie, PersonalItem, Preference, Preferences, Profile, SearchMode, Source, View } from './types';
 
 const initialFilters: Filters = { q:'', genre:'', year:'', min_rating:'0', sort:'popular' };
 const errorMessage = (e:unknown) => e instanceof Error ? e.message : 'Something went wrong';
-const viewTitles: Record<View,string> = { discover:'Discover movies', semantic:'Search results', personal:'Recommended for you', library:'My library' };
+const viewTitles: Record<View,string> = { discover:'Discover movies', semantic:'Search results', personal:'Recommended for you', library:'My library', watched:'Watched films', friends:'Friends' };
 
 function personalReason(item: PersonalItem, personalized: boolean) {
   if (!personalized) return 'Suggested using catalog rating and popularity.';
@@ -74,7 +75,7 @@ export default function App() {
       if (p) {
         const items = await client.library();
         if(stopped) return;
-        setPreferences(Object.fromEntries(items.map(({movie,rating,watchlisted})=>[movie.id,{rating,watchlisted}])));
+        setPreferences(Object.fromEntries(items.map(({movie,rating,watchlisted,seen})=>[movie.id,{rating,watchlisted,seen:seen??false}])));
       }
       setProfile(p);
     }).catch(e=>{if(!stopped)setAuthError(errorMessage(e));}).finally(()=>{if(!stopped)setProfileReady(true);});
@@ -90,7 +91,7 @@ export default function App() {
     return ()=>controller.abort();
   },[catalog,source]);
 
-  const profileRevision = (view==='library'||view==='personal') ? revision : 0;
+  const profileRevision = (view==='library'||view==='personal'||view==='watched') ? revision : 0;
   useEffect(()=>{
     if (!catalog) return;
     const controller=new AbortController();
@@ -109,11 +110,13 @@ export default function App() {
         discoveryState.current=data.state;
         if(data.suggestion)setSuggestion({q:data.suggestion,target:'discovery'});
         setDiscoveryLog(log=>[...log,{request:semanticQuery.q,answer:data.answer}].slice(-4));
-        setResults(data.items);setTotal(data.items.length);setStatus(data.truncated?'Local search limited to 2,000 popular titles.':'');
-      } else if(view==='library') {
-        const items=(await client.library()).filter(item=>item.movie.source===source);
+        setResults(data.items);setTotal(data.items.length);setStatus(data.mode==='lexical-fallback'?'Showing keyword results. The AI model may still be warming; try Hybrid again later.':data.truncated?'Local search limited to 2,000 popular titles.':'');
+      } else if(view==='friends') {
+        setStatus('');return;
+      } else if(view==='library'||view==='watched') {
+        const items=(await client.library()).filter(item=>item.movie.source===source&&(view!=='watched'||item.seen));
         if(!active())return;
-        setResults(items.map(({movie,rating,watchlisted})=>({movie,preference:{rating,watchlisted}})));setTotal(items.length);setStatus(items.length?'':'Rate or save a movie to start your library.');
+        setResults(items.map(({movie,rating,watchlisted,seen})=>({movie,preference:{rating,watchlisted,seen}})));setTotal(items.length);setStatus(items.length?'':view==='watched'?'Mark a movie as seen to start tracking your films.':'Rate, watch or save a movie to start your library.');
       } else if(personalMode==='learned' && catalog?.learned_available) {
         const data=await client.learned();
         if(!active())return;
@@ -141,7 +144,7 @@ export default function App() {
   },[catalog,source,view,filters,page,semanticQuery,profileRevision,personalMode]);
 
   function navigate(next:View) {
-    if((next==='library'||next==='personal')&&!profile){setAuthOpen(true);return;}
+    if((next==='library'||next==='personal'||next==='watched'||next==='friends')&&!profile){setAuthOpen(true);return;}
     if(next==='semantic') { document.getElementById('meaning-query')?.focus(); return; }
     setPage(1);setView(next);
   }
@@ -156,7 +159,7 @@ export default function App() {
     await client.save(id,pref);
     setPreferences(current=>{
       const next={...current};
-      if(pref.rating===null&&!pref.watchlisted)delete next[id];else next[id]=pref;
+      if(pref.rating===null&&!pref.watchlisted&&!pref.seen)delete next[id];else next[id]=pref;
       return next;
     });setRevision(x=>x+1);
   }
@@ -166,7 +169,7 @@ export default function App() {
     const submitter=(e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null;
     try {
       const p=await client.auth(submitter?.value==='register'?'register':'login',String(data.get('username')),String(data.get('password')));
-      const items=await client.library();setPreferences(Object.fromEntries(items.map(({movie,rating,watchlisted})=>[movie.id,{rating,watchlisted}])));
+      const items=await client.library();setPreferences(Object.fromEntries(items.map(({movie,rating,watchlisted,seen})=>[movie.id,{rating,watchlisted,seen:seen??false}])));
       setProfile(p);setRevision(x=>x+1);form.reset();setAuthOpen(false);
     }catch(e){setAuthError(errorMessage(e));}finally{setAuthBusy(false);}
   }
@@ -178,7 +181,7 @@ export default function App() {
 
   return <>
     <header className="topbar"><button className="wordmark" onClick={()=>navigate('discover')} aria-label="Cinemind home">cine<span>mind</span><b>.</b></button>
-      <nav aria-label="Main navigation"><button className={view==='discover'?'active':''} onClick={()=>navigate('discover')}>Discover</button><button className={view==='semantic'?'active':''} onClick={()=>navigate('semantic')}>AI search</button><button className={view==='personal'?'active':''} onClick={()=>navigate('personal')}>For you</button><button className={view==='library'?'active':''} onClick={()=>navigate('library')}>My library</button></nav>
+      <nav aria-label="Main navigation"><button className={view==='discover'?'active':''} onClick={()=>navigate('discover')}>Discover</button><button className={view==='semantic'?'active':''} onClick={()=>navigate('semantic')}>AI search</button><button className={view==='personal'?'active':''} onClick={()=>navigate('personal')}>For you</button><button className={view==='library'?'active':''} onClick={()=>navigate('library')}>My library</button><button className={view==='watched'?'active':''} onClick={()=>navigate('watched')}>Watched</button><button className={view==='friends'?'active':''} onClick={()=>navigate('friends')}>Friends</button></nav>
       <div className="header-actions">{catalog&&<label className="source-select"><span className="sr-only">Catalog source</span><select value={source} onChange={e=>changeSource(e.target.value as Source)} disabled={isStatic}><option value="tmdb" disabled={isDemo}>TMDB · {catalog.counts.tmdb}</option>{!isCatalog&&<option value="demo">Demo · {catalog.counts.demo}</option>}</select></label>}<button className="account-button" onClick={()=>setAuthOpen(a=>!a)} aria-expanded={authOpen} disabled={!profileReady}>{profile?profile.username:'Sign in'}</button></div></header>
     {authOpen&&<section className="account-panel" aria-label="Account"><h2>{profile?`Your profile`:'Sign in to Cinemind'}</h2>{profile?<><p>{isStatic?'Your preferences stay in this browser. No account is created.':`Signed in as ${profile.username}`}</p>{!isStatic&&<button className="secondary" onClick={signOut}>Sign out</button>}</>:<form onSubmit={auth}><label>Username<input name="username" autoComplete="username" minLength={3} maxLength={32} required/></label><label>Password<input name="password" type="password" autoComplete="current-password" maxLength={128} required/></label><small>New passwords must be at least 12 characters.</small><div className="button-row"><button className="primary" type="submit" value="login" disabled={authBusy}>Sign in</button><button className="secondary" type="submit" value="register" disabled={authBusy}>Create account</button></div></form>}{authError&&<p className="error" role="alert">{authError}</p>}</section>}
     <main>
@@ -189,9 +192,9 @@ export default function App() {
       {isCatalog&&catalog?.updated_at&&<div className="notice">Real TMDB movies · Catalog refreshed {new Date(catalog.updated_at).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"})}. Your ratings and watchlist stay in this browser.</div>}
       <Hero movie={hero} source={source} onOpen={setSelected}/>
       {isStatic&&catalog&&view==='discover'&&<GroupNight onOpen={setSelected}/>}
-      <section className="discover-tools" aria-label="Search Cinemind"><form className="meaning-form" onSubmit={semanticSearch}><label htmlFor="meaning-query"><span className="sparkle" aria-hidden="true">✦</span> Search by keyword or meaning</label><div className="meaning-row"><input id="meaning-query" maxLength={500} required placeholder="A mind-bending film about a message from the future" value={semanticDraft} onChange={e=>setSemanticDraft(e.target.value)}/><button className="primary" type="submit" disabled={busy&&view==='semantic'}>AI search</button></div><div className="search-options"><label htmlFor="search-mode">Retrieval method <select id="search-mode" value={searchMode} onChange={e=>setSearchMode(e.target.value as SearchMode)}><option value="hybrid">Hybrid AI search</option><option value="lexical">Keywords only (offline)</option></select></label><small>Try “space adventure after 2010, rating &gt;= 7, no horror”. Hybrid downloads a local model; keywords work offline.</small></div>{discoveryLog.length>0&&<div className="discovery-history" aria-label="Discovery conversation" aria-live="polite">{discoveryLog.map((turn,i)=><div className="discovery-turn" key={i}><strong>{turn.request}</strong><p>{turn.answer}</p></div>)}<div className="discovery-actions"><small>Follow up with “more”, “why first”, “more like [title]”, or “after 2015”.</small><button className="text-button" type="button" onClick={resetDiscovery}>Start over</button></div></div>}</form>
+      <section className="discover-tools" aria-label="Search Cinemind"><form className="meaning-form" onSubmit={semanticSearch}><label htmlFor="meaning-query"><span className="sparkle" aria-hidden="true">✦</span> Search by keyword or meaning</label><div className="meaning-row"><input id="meaning-query" maxLength={500} required placeholder="A mind-bending film about a message from the future" value={semanticDraft} onChange={e=>setSemanticDraft(e.target.value)}/><button className="primary" type="submit" disabled={!catalog}>AI search</button></div><div className="search-options"><label htmlFor="search-mode">Retrieval method <select id="search-mode" value={searchMode} onChange={e=>setSearchMode(e.target.value as SearchMode)}><option value="hybrid">Hybrid AI search</option><option value="lexical">Keywords only (offline)</option></select></label><small>Try “space adventure after 2010, rating &gt;= 7, no horror”. Hybrid prepares a local model in the background; keyword results appear if it is not ready.</small></div>{discoveryLog.length>0&&<div className="discovery-history" aria-label="Discovery conversation" aria-live="polite">{discoveryLog.map((turn,i)=><div className="discovery-turn" key={i}><strong>{turn.request}</strong><p>{turn.answer}</p></div>)}<div className="discovery-actions"><small>Follow up with “more”, “why first”, “more like [title]”, or “after 2015”.</small><button className="text-button" type="button" onClick={resetDiscovery}>Start over</button></div></div>}</form>
         <form className="filters" onSubmit={search}><label className="title-search">Title or keyword<input type="search" maxLength={200} placeholder="Search movies" value={draft.q} onChange={e=>setDraft({...draft,q:e.target.value})}/></label><label>Genre<select value={draft.genre} onChange={e=>setDraft({...draft,genre:e.target.value})}><option value="">All genres</option>{genres.map(g=><option key={g}>{g}</option>)}</select></label><label>Year<input type="number" min={1870} max={2200} placeholder="Any" value={draft.year} onChange={e=>setDraft({...draft,year:e.target.value})}/></label><label>Min. rating<select value={draft.min_rating} onChange={e=>setDraft({...draft,min_rating:e.target.value})}>{['0','6','7','8','9'].map(r=><option value={r} key={r}>{r==='0'?'Any':`${r}+`}</option>)}</select></label><label>Sort<select value={draft.sort} onChange={e=>setDraft({...draft,sort:e.target.value as Filters['sort']})}><option value="popular">Most voted</option><option value="rating">Rating</option><option value="newest">Newest</option><option value="title">Title</option></select></label><button className="secondary" type="submit">Explore</button></form></section>
-      <section className="results" aria-labelledby="results-title"><div className="section-heading"><div><p className="catalog-caption">{catalogLabel}</p><h2 id="results-title">{viewTitles[view]}</h2></div><span className="muted">{total} {total===1?'movie':'movies'}</span></div>{view==="personal"&&(catalog?.matrix_available||catalog?.hybrid_available)&&<div className="personal-model"><label>Recommendation method <select value={!catalog?.hybrid_available&&personalMode==="hybrid"?"content":personalMode} onChange={e=>setPersonalMode(e.target.value as typeof personalMode)}>{catalog?.hybrid_available&&<option value="hybrid">Hybrid recommendations</option>}{catalog?.learned_available&&<option value="learned">Learning to rank (experimental)</option>}<option value="content">Content taste</option>{catalog?.matrix_available&&<option value="matrix">Learned audience taste</option>}</select></label>{(personalMode==="matrix"||(personalMode==="learned"&&catalog?.learned_available)||(personalMode==="hybrid"&&catalog?.hybrid_available))&&<a href="./movielens-license.txt" target="_blank" rel="noreferrer">MovieLens dataset license and attribution</a>}</div>}<p className="status" role="status">{status}</p>{suggestion&&<p className="spelling-suggestion">Did you mean? <button className="text-button" onClick={useSuggestion}>{suggestion.q}</button></p>}<div className="movie-grid" aria-busy={busy}>{results.map(item=><MovieCard key={item.movie.id} item={item} onOpen={setSelected}/>)}</div>{view==='discover'&&totalPages>1&&<nav className="pagination" aria-label="Movie pages"><button className="secondary" onClick={()=>setPage(p=>p-1)} disabled={page<=1}>Previous</button><span>{page} / {totalPages}</span><button className="secondary" onClick={()=>setPage(p=>p+1)} disabled={page>=totalPages}>Next</button></nav>}</section>
+      {view==='friends'?<SocialPanel onOpen={setSelected}/>:<section className="results" aria-labelledby="results-title"><div className="section-heading"><div><p className="catalog-caption">{catalogLabel}</p><h2 id="results-title">{viewTitles[view]}</h2></div><span className="muted">{total} {total===1?'movie':'movies'}</span></div>{view==="personal"&&(catalog?.matrix_available||catalog?.hybrid_available)&&<div className="personal-model"><label>Recommendation method <select value={!catalog?.hybrid_available&&personalMode==="hybrid"?"content":personalMode} onChange={e=>setPersonalMode(e.target.value as typeof personalMode)}>{catalog?.hybrid_available&&<option value="hybrid">Hybrid recommendations</option>}{catalog?.learned_available&&<option value="learned">Learning to rank (experimental)</option>}<option value="content">Content taste</option>{catalog?.matrix_available&&<option value="matrix">Learned audience taste</option>}</select></label>{(personalMode==="matrix"||(personalMode==="learned"&&catalog?.learned_available)||(personalMode==="hybrid"&&catalog?.hybrid_available))&&<a href="./movielens-license.txt" target="_blank" rel="noreferrer">MovieLens dataset license and attribution</a>}</div>}<p className="status" role="status">{status}</p>{suggestion&&<p className="spelling-suggestion">Did you mean? <button className="text-button" onClick={useSuggestion}>{suggestion.q}</button></p>}<div className="movie-grid" aria-busy={busy}>{results.map(item=><MovieCard key={item.movie.id} item={item} onOpen={setSelected}/>)}</div>{view==='discover'&&totalPages>1&&<nav className="pagination" aria-label="Movie pages"><button className="secondary" onClick={()=>setPage(p=>p-1)} disabled={page<=1}>Previous</button><span>{page} / {totalPages}</span><button className="secondary" onClick={()=>setPage(p=>p+1)} disabled={page>=totalPages}>Next</button></nav>}</section>}
     </main>
     <footer><strong>cinemind.</strong><span>{isDemo?'Offline fictional preview.':'This product uses the TMDB API but is not endorsed or certified by TMDB.'}</span><a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">{!isDemo&&<img width="82" height="26" style={{objectFit:"contain",verticalAlign:"middle",marginRight:8}} src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" alt="TMDB"/>}The Movie Database ↗</a></footer>
     {selected!==null&&<MovieDialog key={selected} id={selected} profile={profile} preference={preferences[selected]??emptyPreference} onSave={save} onOpen={setSelected} onClose={()=>setSelected(null)}/>}

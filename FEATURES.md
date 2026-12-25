@@ -106,3 +106,7 @@ The next commits prioritize actual engineering over UI decorations. Planned item
 ## Recruiter verification
 
 Start with the [live site](https://voltrezzz.github.io/Cinemind/), then inspect the source, [CI runs](https://github.com/Voltrezzz/Cinemind/actions), [development checkpoints](PROGRESS.md), and linked technical guides. The visible Pages application is a static snapshot with local preferences; it does not host a live Python service or persistent cross-device accounts. Future backend deployment requires a separately approved host.
+
+## Phase 30 — Responsive AI search and social film diary
+
+Dedicated semantic model worker with bounded fallback and cancellation; half-star preferences and independent watched tracking. Full-stack accounts add consent-based friend requests, private viewing activity and explicit suggestions, plus anonymous community rating histograms. Migration and tests retain old account and static preferences. [Implementation and deployment scope](docs/phase-30-social-and-search.md).

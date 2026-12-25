@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { client } from './client';
+import { client, isStatic } from './client';
 import { entityLabel } from '../../web/knowledge_graph.mjs';
-import type { AudienceItem, CardResult, Evidence, GraphItem, Movie, Preference, Profile, SimilarItem } from './types';
+import type { AudienceItem, CardResult, Evidence, GraphItem, Movie, Preference, Profile, SimilarItem, CommunityRatings, Friend } from './types';
 
-export const emptyPreference: Preference = { rating: null, watchlisted: false };
+export const emptyPreference: Preference = { rating: null, watchlisted: false, seen:false };
 export const similarityLabel = (score: number) => `${Math.round(score * 100)}% similarity`;
 const message = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong';
 
@@ -25,7 +25,7 @@ export function MovieCard({ item, onOpen }: { item: CardResult; onOpen: (id:numb
     <div className="card-art"><Poster movie={movie}/>{movie.vote_count > 0 && <span className="card-rating">★ {movie.rating.toFixed(1)}</span>}</div>
     <div className="card-content"><h3>{movie.title}</h3><div className="card-meta">{movie.release_year ?? 'Year unknown'} <span>·</span> {movie.genres.slice(0,2).join(' · ') || 'Unclassified'}</div>
       {item.similarity !== undefined && <span className="match-label">{similarityLabel(item.similarity)}</span>}
-      {item.preference && <span className="card-preference">{[item.preference.watchlisted && 'Watchlist', item.preference.rating && `★ ${item.preference.rating}/5`].filter(Boolean).join(' · ')}</span>}
+      {item.preference && <span className="card-preference">{[item.preference.seen && 'Watched', item.preference.watchlisted && 'Watchlist', item.preference.rating && `★ ${item.preference.rating}/5`].filter(Boolean).join(' · ')}</span>}
       {item.reason && <p className="card-reason">{item.reason}</p>}
     </div>
   </button>;
@@ -42,6 +42,33 @@ export function EvidencePanel({ evidence }: { evidence: Evidence }) {
   </details>;
 }
 
+function RatingStars({value,disabled,onChange}:{value:number|null;disabled:boolean;onChange:(value:number)=>void}){
+  const [hover,setHover]=useState<number|null>(null);
+  return <div className="half-star-input" role="group" aria-label="Rate this movie out of 5 stars" onMouseLeave={()=>setHover(null)}>
+    {Array.from({length:5},(_,i)=>{
+      const full=i+1,half=i+.5,fill=Math.max(0,Math.min(1,(hover??value??0)-i))*100;
+      return <div className="split-star" key={full}><span className="star-base" aria-hidden="true">★<span className="star-fill" style={{width:`${fill}%`}}>★</span></span>
+        <button className="star-target star-half" type="button" aria-label={`${half} stars`} aria-pressed={value===half} disabled={disabled} onMouseEnter={()=>setHover(half)} onClick={()=>onChange(half)}/>
+        <button className="star-target star-full" type="button" aria-label={`${full} ${full===1?'star':'stars'}${full===5?': Loved it':''}`} aria-pressed={value===full} disabled={disabled} onMouseEnter={()=>setHover(full)} onClick={()=>onChange(full)}/>
+      </div>;
+    })}
+  </div>;
+}
+
+function CommunityRatingChart({data,failed}:{data:CommunityRatings|null;failed:boolean}){
+  if(isStatic)return <section className="community-chart"><h3>Cinemind community ratings</h3><p className="muted">Shared ratings require the account server. The TMDB audience rating above is separate.</p></section>;
+  if(failed)return <section className="community-chart"><h3>Cinemind community ratings</h3><p className="muted">Community ratings could not be loaded.</p></section>;
+  if(!data)return <section className="community-chart"><h3>Cinemind community ratings</h3><p className="muted">Loading ratings.</p></section>;
+  const maximum=Math.max(1,...data.distribution.map(row=>row.count));
+  return <section className="community-chart" aria-label="Cinemind community rating distribution">
+    <div className="section-heading"><h3>Cinemind community ratings</h3>{data.mean!==null&&<strong className="community-mean">{data.mean.toFixed(2)} / 5</strong>}</div>
+    <p className="muted">{data.count?`${data.count} ${data.count===1?'rating':'ratings'} · Mean of member ratings`:'No Cinemind ratings yet. Be the first to rate this film.'}</p>
+    {data.count>0&&<div className="rating-distribution" role="img" aria-label={data.distribution.map(row=>`${row.rating} stars: ${row.count} ratings`).join(', ')}>
+      {data.distribution.map(row=><div className="rating-column" key={row.rating}><span className="bar-count">{row.count}</span><div className="bar-area"><div className={`rating-bar ${row.count===maximum?'peak':''}`} style={{height:`${row.count/maximum*100}%`}}/></div><span>{row.rating}</span></div>)}
+    </div>}
+  </section>;
+}
+
 export function MovieDialog({ id, profile, preference, onSave, onOpen, onClose }: {
   id:number; profile:Profile | null; preference:Preference; onSave:(id:number, pref:Preference)=>Promise<void>; onOpen:(id:number)=>void; onClose:()=>void;
 }) {
@@ -56,12 +83,18 @@ export function MovieDialog({ id, profile, preference, onSave, onOpen, onClose }
   const [similarError, setSimilarError] = useState('');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
-  const [hover, setHover] = useState(0);
+  const [community,setCommunity]=useState<CommunityRatings|null>(null);
+  const [communityError,setCommunityError]=useState(false);
+  const [friends,setFriends]=useState<Friend[]>([]);
+  const [recipient,setRecipient]=useState('');
+  const [suggesting,setSuggesting]=useState(false);
+  function updateCommunity(signal?:AbortSignal){client.communityRatings(id,signal).then(result=>{if(!signal?.aborted){setCommunity(result);setCommunityError(false);}}).catch(()=>{if(!signal?.aborted)setCommunityError(true);});}
   useEffect(() => {
     dialog.current?.showModal();
     const controller = new AbortController();
     client.movie(id, controller.signal).then(m => { if (!controller.signal.aborted) setMovie(m); }).catch(e => { if (!controller.signal.aborted) setError(message(e)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     client.similar(id, controller.signal).then(r => { if (!controller.signal.aborted) setItems(r); }).catch(e => { if (!controller.signal.aborted) setSimilarError(message(e)); }).finally(() => { if (!controller.signal.aborted) setSimilarLoading(false); });
+    updateCommunity(controller.signal);
     client.audience(id, controller.signal).then(r => { if (!controller.signal.aborted) setAudience(r); }).catch(() => {});
     return () => controller.abort();
   }, [id]);
@@ -71,13 +104,15 @@ export function MovieDialog({ id, profile, preference, onSave, onOpen, onClose }
     client.graph(movie,controller.signal).then(rows=>{if(!controller.signal.aborted)setConnections(rows);}).catch(()=>{});
     return()=>controller.abort();
   },[movie]);
+  useEffect(()=>{let active=true;if(!isStatic&&profile)client.social().then(data=>{if(active)setFriends(data.friends.filter(f=>f.status==='accepted'));}).catch(()=>{});return()=>{active=false;};},[profile]);
+  async function sendSuggestion(){setSuggesting(true);try{await client.suggestFilm(recipient,id);setFeedback('Film suggestion sent.');}catch(e){setFeedback(message(e));}finally{setSuggesting(false);}}
   async function persist(next: Preference) {
     setSaving(true); setFeedback('');
-    try { await onSave(id, next); setFeedback('Saved. Your recommendations are updated.'); }
+    try { await onSave(id, next); updateCommunity(); setFeedback('Saved. Your recommendations are updated.'); }
     catch (e) { setFeedback(`Could not save: ${message(e)}`); }
     finally { setSaving(false); }
   }
-  const labels = ['Not rated','Disliked','Below average','Neutral','Liked','Loved it'];
+
   return <dialog className="movie-dialog" ref={dialog} aria-labelledby="movie-title" onCancel={e=>{e.preventDefault();onClose();}}>
     <button className="dialog-close" aria-label="Close movie details" onClick={onClose}>×</button>
     {loading && <p className="dialog-loading" role="status">Loading movie details…</p>}
@@ -87,9 +122,12 @@ export function MovieDialog({ id, profile, preference, onSave, onOpen, onClose }
         <Poster movie={movie}/><div className="detail-copy"><div className="meta-row"><span>{movie.release_year ?? 'Year unknown'}</span><span>{movie.source === 'tmdb' ? 'TMDB' : 'Demo film'}</span></div><h2 id="movie-title">{movie.title}</h2><div className="genre-row">{movie.genres.map(g=><span key={g}>{g}</span>)}</div><AudienceRating movie={movie}/><p>{movie.overview || 'No synopsis available.'}</p>{movie.details&&<div className="detail-metadata">{movie.details.runtime&&<p><strong>Runtime:</strong> {movie.details.runtime} min</p>}{movie.details.directors.length>0&&<p><strong>Directed by:</strong> {movie.details.directors.map(e=>e.name).join(', ')}</p>}{movie.details.cast.length>0&&<p><strong>Cast:</strong> {movie.details.cast.slice(0,6).map(e=>e.name).join(', ')}</p>}{movie.details.keywords.length>0&&<p><strong>Keywords:</strong> {movie.details.keywords.slice(0,8).map(e=>e.name).join(', ')}</p>}</div>}</div>
       </div>
       <div className="detail-body">
-        <section className="preference-panel" aria-label="Your preferences"><div><h3>Your rating</h3>{profile ? <><div className="star-input" role="group" aria-label="Rate this movie out of 5 stars" onMouseLeave={()=>setHover(0)}>{[1,2,3,4,5].map(value=><button key={value} type="button" aria-label={`${value} ${value===1?'star':'stars'}: ${labels[value]}`} aria-pressed={preference.rating===value} disabled={saving} className={value<=(hover || preference.rating || 0) ? 'filled' : ''} onMouseEnter={()=>setHover(value)} onClick={()=>persist({...preference,rating:value})}>★</button>)}</div><div className="rating-caption">{preference.rating ? `${preference.rating}/5 · ${labels[preference.rating]}` : 'Not rated'} {preference.rating!==null && <button className="text-button" disabled={saving} onClick={()=>persist({...preference,rating:null})}>Clear</button>}</div></> : <p className="muted">Sign in to rate or save a movie.</p>}</div>
+        <section className="preference-panel" aria-label="Your preferences"><div><h3>Your rating</h3>{profile ? <><RatingStars value={preference.rating} disabled={saving} onChange={rating=>persist({...preference,rating})}/><div className="rating-caption">{preference.rating!==null ? `${preference.rating}/5` : 'Not rated'} {preference.rating!==null && <button className="text-button" disabled={saving} onClick={()=>persist({...preference,rating:null})}>Clear</button>}</div></> : <p className="muted">Sign in to rate or save a movie.</p>}</div>
           {profile && <button className={`secondary ${preference.watchlisted?'selected':''}`} aria-pressed={preference.watchlisted} disabled={saving} onClick={()=>persist({...preference,watchlisted:!preference.watchlisted})}>{preference.watchlisted ? '✓ In your watchlist' : '+ Watchlist'}</button>}
+          {profile && <button className={`secondary ${preference.seen?'selected':''}`} aria-pressed={!!preference.seen} disabled={saving} onClick={()=>persist({...preference,seen:!preference.seen})}>{preference.seen?'✓ Seen this film':'Seen this film'}</button>}
+          {friends.length>0&&<div className="suggest-film"><label>Suggest to a friend<select value={recipient} onChange={e=>setRecipient(e.target.value)}><option value="">Choose friend</option>{friends.map(f=><option key={f.username}>{f.username}</option>)}</select></label><button className="secondary" disabled={!recipient||suggesting} onClick={sendSuggestion}>Send suggestion</button></div>}
           {feedback && <p className="preference-feedback" role="status">{feedback}</p>}</section>
+        <CommunityRatingChart data={community} failed={communityError}/>
         {audience.length > 0 && <section className="similar-section" aria-labelledby="audience-title"><h3 id="audience-title">Often liked together</h3><p className="muted">Films rated 4 stars or higher by the same historical MovieLens viewers, ranked by normalized audience overlap.</p><div className="similar-grid">{audience.map(item=><article className="similar-card" key={item.movie.id}><button className="similar-link" onClick={()=>onOpen(item.movie.id)} aria-label={`Audience match: ${item.movie.title}`}><Poster movie={item.movie}/><div><strong>{item.movie.title}</strong><small>{item.co_likes.toLocaleString()} shared positive ratings</small></div></button></article>)}</div><p className="muted" style={{marginTop:12,fontSize:12}}>MovieLens data: GroupLens Research, University of Minnesota (Harper &amp; Konstan, 2015). <a href="./movielens-license.txt" target="_blank" rel="noreferrer">Dataset license</a>. Historical overlap is not a prediction of enjoyment.</p></section>}
         {connections.length>0&&<section className="similar-section" aria-labelledby="graph-title"><h3 id="graph-title">Catalog connections</h3><p className="muted">Explore two-hop relationships through shared catalog genres, synopsis terms and available TMDB cast, directors and keywords.</p><div className="similar-grid">{connections.map(item=><article className="similar-card" key={item.movie.id}><button className="similar-link" onClick={()=>onOpen(item.movie.id)} aria-label={`Catalog connection: ${item.movie.title}`}><Poster movie={item.movie}/><div><strong>{item.movie.title}</strong><small>{item.paths.map(path=>`${entityLabel(path.kind)}: ${path.label}`).join(' · ')}</small></div></button></article>)}</div></section>}
         <section className="similar-section"><h3>Similar films</h3><p className="muted">Similarity measures catalog feature overlap, not the chance you will like the movie.</p>

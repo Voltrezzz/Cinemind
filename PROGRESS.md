@@ -233,3 +233,11 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Initial full release verified: [51792252868](https://github.com/Voltrezzz/Cinemind/actions/runs/51792252868), 107 distinct Python plus 28 JS tests, PostgreSQL migration ledger and seek traversal, frontend/container builds, all Chromium tests, 638 real movies, 150/150 HTTP requests, manifest and release guard, warm checkpoint migrated and saved, Pages deployed. [Machine-readable evidence](docs/evaluation/phases-25-29-initial-release.json).
 - [ ] Final corrected nearest-rank load measurements from [run 51792701646](https://github.com/Voltrezzz/Cinemind/actions/runs/51792701646) (rerun in progress; prior release fully deployed). Corrected percentile regression test passed locally.
 - Requested engineering roadmap complete. The remaining C10 hosted backend requires a separately approved hosting solution; any further engineering work should be guided by observed bottlenecks and user needs.
+
+## Phase 30 — AI search responsiveness and social film diary
+
+- [x] Offload semantic inference to a Web Worker; soft fallback, hard watchdog and abort tests.
+- [x] Half-star ratings and watched-only records, separate Watched view, persistent account migration.
+- [x] Mutual friend requests, private friend activity, explicit suggestions and anonymous community aggregates.
+- [x] Add focused worker, storage, migration, API and browser smoke tests.
+- [ ] Verify full CI builds/browser/PostgreSQL and deployment; public shared accounts require approved persistent hosting.

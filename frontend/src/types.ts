@@ -1,6 +1,6 @@
 export type Source = 'tmdb' | 'demo';
 export type Sort = 'popular' | 'rating' | 'newest' | 'title';
-export type View = 'discover' | 'semantic' | 'personal' | 'library';
+export type View = 'discover' | 'semantic' | 'personal' | 'library' | 'watched' | 'friends';
 
 export interface Movie {
   id: number;
@@ -19,9 +19,15 @@ export interface CatalogEntity { id:number; name:string }
 export interface CatalogStatus { counts: Record<Source, number>; active_source: Source | null; updated_at?: string; matrix_available?: boolean; hybrid_available?: boolean; learned_available?: boolean }
 export interface Filters { q: string; genre: string; year: string; min_rating: string; sort: Sort }
 export interface CatalogPage { items: Movie[]; total: number; page: number; total_pages: number }
-export interface Preference { rating: number | null; watchlisted: boolean }
+export interface Preference { rating: number | null; watchlisted: boolean; seen?:boolean }
 export type Preferences = Record<number, Preference>;
 export interface Profile { username: string }
+export interface CommunityRatings { count:number; mean:number|null; distribution:{rating:number;count:number}[] }
+export type FriendAction = 'request'|'accept'|'remove';
+export interface Friend { username:string; status:'accepted'|'incoming'|'outgoing' }
+export interface FriendActivity { username:string; movie:Movie; rating:number|null; seen:boolean; updated_at:number }
+export interface FilmSuggestion { username:string; movie:Movie; updated_at:number }
+export interface SocialData { friends:Friend[]; activity:FriendActivity[]; suggestions:FilmSuggestion[] }
 export interface LibraryItem extends Preference { movie: Movie }
 export interface Excerpt { movie_id: number; title: string; source: Source; overview_excerpt: string }
 export interface Evidence {

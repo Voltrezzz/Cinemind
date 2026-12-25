@@ -48,7 +48,7 @@ export function fitMatrixProfile(data, preferences) {
   let matchedRatings=0;
   for(const [id,item] of items) {
     const stars=preferences[id]?.rating;
-    if(!Number.isInteger(stars)||stars<1||stars>5)continue;
+    if(!Number.isFinite(stars)||!Number.isInteger(stars*2)||stars<.5||stars>5)continue;
     const x=[1,...item.vector], target=stars-m.mean-item.bias;
     for(let i=0;i<size;i++) {
       rhs[i]+=x[i]*target;

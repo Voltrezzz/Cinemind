@@ -83,7 +83,7 @@ jobs:
           # Deliberately stop after three pages and restart in a new process.
           # The second invocation must resume the same durable generation.
           python -m cinemind.export_tmdb_catalog --pages 20 --state-db build/tmdb-ingest/public.sqlite3 --page-budget 3 --checkpoint-only --output frontend/dist-catalog/catalog.json
-          python -m cinemind.export_tmdb_catalog --pages 20 --state-db build/tmdb-ingest/public.sqlite3 --resume --output frontend/dist-catalog/catalog.json
+          python -m cinemind.export_tmdb_catalog --pages 20 --state-db build/tmdb-ingest/public.sqlite3 --resume --detail-budget 700 --output frontend/dist-catalog/catalog.json
           python -m scripts.verify_ingestion --state-db build/tmdb-ingest/public.sqlite3 --pages 20
       - name: Retrieve licensed pinned MovieLens data for item associations
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

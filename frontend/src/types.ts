@@ -13,7 +13,9 @@ export interface Movie {
   backdrop_url?: string | null;
   genres: string[];
   source: Source;
+  details?: { runtime:number|null; original_language:string|null; cast:CatalogEntity[]; directors:CatalogEntity[]; keywords:CatalogEntity[]; fetched_at:number };
 }
+export interface CatalogEntity { id:number; name:string }
 export interface CatalogStatus { counts: Record<Source, number>; active_source: Source | null; updated_at?: string; matrix_available?: boolean; hybrid_available?: boolean; learned_available?: boolean }
 export interface Filters { q: string; genre: string; year: string; min_rating: string; sort: Sort }
 export interface CatalogPage { items: Movie[]; total: number; page: number; total_pages: number }
@@ -32,7 +34,7 @@ export interface SemanticItem { movie: Movie; similarity: number }
 export type SearchMode = 'hybrid' | 'lexical';
 export interface SearchItem { movie: Movie; score: number; reason: string; lexicalRank: number | null; denseRank: number | null }
 export interface SearchResult { method: string; mode: SearchMode | 'lexical-fallback'; items: SearchItem[]; truncated?: boolean }
-export interface GraphItem { movie: Movie; score: number; paths: {kind: 'genre'|'plot-term'; label: string}[] }
+export interface GraphItem { movie: Movie; score: number; paths: {kind: 'genre'|'plot-term'|'cast'|'director'|'keyword'; label: string; entityId?:number}[] }
 export interface DiscoveryConstraints { minYear: number|null; maxYear:number|null; minRating:number|null; includeGenres:string[]; excludeGenres:string[] }
 export interface DiscoveryState { query: string; anchor: number|null; shown: number[]; last: {id:number; reason:string}[]; constraints?:DiscoveryConstraints }
 export interface DiscoveryReply { mode: SearchResult['mode']|'graph'|'evidence'|'clarification'; answer: string; items: CardResult[]; state: DiscoveryState|null; truncated?:boolean; suggestion?:string|null }

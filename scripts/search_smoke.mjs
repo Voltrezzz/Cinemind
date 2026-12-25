@@ -24,6 +24,7 @@ for(const word of words){
 let graphPaths=0;
 for(const seed of movies){for(const row of graph.related(seed.id,3)){assert.notEqual(row.movie.id,seed.id);for(const path of row.paths){
   if(path.kind==='genre')assert.ok(seed.genres.includes(path.label)&&row.movie.genres.includes(path.label));
-  else assert.ok(tokens(seed.overview).includes(path.label)&&tokens(row.movie.overview).includes(path.label));graphPaths++;
+  else if(path.kind==='plot-term')assert.ok(tokens(seed.overview).includes(path.label)&&tokens(row.movie.overview).includes(path.label));
+  else {const field={cast:'cast',director:'directors',keyword:'keywords'}[path.kind];assert.ok(field&&seed.details?.[field].some(e=>e.id===path.entityId)&&row.movie.details?.[field].some(e=>e.id===path.entityId));}graphPaths++;
 }}}
 console.log('Search diagnostics '+JSON.stringify({catalog_movies:movies.length,distinct_normalized_titles:titles.length,exact_title_top1:exactHits,generated_typo_cases:cases,correct_suggestions:correct,abstentions:abstained,incorrect_suggestions:wrong,verified_graph_paths:graphPaths}));

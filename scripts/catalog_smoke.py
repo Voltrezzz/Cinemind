@@ -20,6 +20,14 @@ def main(url):
     assert ingestion["generation"] >= 1 and 1 <= ingestion["pages"] <= 35
     assert ingestion["received"] >= len(data["movies"])
     assert ingestion["received"] == sum(ingestion[k] for k in ("inserted", "updated", "unchanged", "duplicates"))
+    enriched = [m for m in data["movies"] if "details" in m]
+    if "enrichment" in data:
+        assert 0 < data["enrichment"]["covered"] == len(enriched) <= len(data["movies"])
+        for movie in enriched:
+            detail = movie["details"]
+            assert set(detail) == {"runtime", "original_language", "cast", "directors", "keywords", "fetched_at"}
+            for field in ("cast", "directors", "keywords"):
+                assert all(set(entity) == {"id", "name"} and entity["id"] > 0 and entity["name"] for entity in detail[field])
     assert any(m["poster_url"] for m in data["movies"])
     model = data["collaborative"]
     catalog_ids = {m["id"] for m in data["movies"]}

@@ -12,6 +12,7 @@ import tempfile
 from .catalog import Catalog
 from .config import Settings
 from .ingestion import CheckpointConflict, IngestionStore, public_feeds, scan
+from .enrichment import enrich
 from .recommendation import METHOD, Recommender
 from .tmdb import TMDBClient, TMDBError
 
@@ -34,6 +35,7 @@ def main():
     parser.add_argument("--page-budget", type=int, choices=range(1, 201), default=100, metavar="1..200")
     parser.add_argument("--checkpoint-only", action="store_true", help="Commit progress without publishing")
     parser.add_argument("--resume", action="store_true", help="Resume existing cycle; reuse it if complete")
+    parser.add_argument("--detail-budget", type=int, choices=range(0, 751), default=0, metavar="0..750")
     args = parser.parse_args()
     if (args.checkpoint_only or args.resume) and args.state_db is None:
         parser.error("--checkpoint-only and --resume require --state-db")
@@ -48,7 +50,15 @@ def main():
             return
         if not cursor.completed:
             raise ValueError("Catalog scan is incomplete; rerun with --resume. No snapshot was published.")
-        data = snapshot(IngestionStore(db).cohort(cursor))
+        movies = IngestionStore(db).cohort(cursor)
+        data = snapshot(movies)
+        if args.detail_budget:
+            details, detail_report = enrich(db, client, movies, args.detail_budget)
+            for movie in data["movies"]:
+                if movie["id"] in details:
+                    movie["details"] = details[movie["id"]]
+            data["enrichment"] = detail_report
+            print("TMDB detail enrichment " + json.dumps(detail_report, sort_keys=True))
         data["updated_at"] = datetime.fromtimestamp(cursor.updated_at, timezone.utc).isoformat()
         data["ingestion"] = {"method": "checkpointed-discovery-delta-v1", "completed": True,
                              **{key: report[key] for key in ("generation", "pages", "received", "inserted", "updated", "unchanged", "duplicates")}}

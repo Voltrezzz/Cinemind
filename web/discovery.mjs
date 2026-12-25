@@ -1,4 +1,4 @@
-import {graphFor} from './knowledge_graph.mjs';
+import {graphFor,entityLabel} from './knowledge_graph.mjs';
 import {titleKey} from './search_engine.mjs';
 import {constraintLabels,eligible,emptyConstraints,extractConstraints,mergeConstraints,validateConstraints} from './constraints.mjs';
 
@@ -57,7 +57,7 @@ export async function discoveryTurn(movies,message,previous,options){
   if(!allowed.size)return completed('lexical','No movies satisfy these filters or remain unseen.',[],context,query,anchor,constraints);
   if(anchor!==null){
     if(!byId.has(anchor))return clarification('The reference movie is no longer in the catalog.',previous);
-    const items=graphFor(movies).related(anchor,12,allowed).map(row=>resultItem(row.movie,'Connected through '+row.paths.map(p=>`${p.kind==='genre'?'genre':'plot term'} “${p.label}”`).join(', ')+'.'));
+    const items=graphFor(movies).related(anchor,12,allowed).map(row=>resultItem(row.movie,'Connected through '+row.paths.map(p=>`${entityLabel(p.kind).toLowerCase()} "${p.label}"`).join(', ')+'.'));
     return completed('graph',items.length?`Catalog connections to ${byId.get(anchor).title}.`:'No further catalog connections found.',items,context,query,anchor,constraints);
   }
   if(!query){

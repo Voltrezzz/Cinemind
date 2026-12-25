@@ -17,7 +17,8 @@ export class BM25Index {
     for(const movie of movies){
       const title=titleKey(movie.title);if(!this.titles.has(title))this.titles.set(title,[]);this.titles.get(title).push(movie.id);
       // Title and genre terms are repeated once to give metadata modest weight.
-      const words=terms(`${movie.title} ${movie.title} ${movie.genres.join(' ')} ${movie.genres.join(' ')} ${movie.overview??''}`);
+      const metadata=['cast','directors','keywords'].flatMap(field=>(movie.details?.[field]??[]).map(entity=>entity.name)).join(' ');
+      const words=terms(`${movie.title} ${movie.title} ${movie.genres.join(' ')} ${movie.genres.join(' ')} ${movie.overview??''} ${metadata}`);
       this.lengths.set(movie.id,words.length);total+=words.length;
       const counts=new Map();for(const t of words)counts.set(t,(counts.get(t)??0)+1);
       for(const [t,tf] of counts){if(!this.postings.has(t))this.postings.set(t,new Map());this.postings.get(t).set(movie.id,tf);}

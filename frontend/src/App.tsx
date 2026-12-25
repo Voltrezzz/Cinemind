@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { client, isDemo, isCatalog, isStatic } from './client';
 import { AudienceRating, emptyPreference, MovieCard, MovieDialog, Poster } from './components';
-import type { CardResult, CatalogStatus, Filters, Movie, PersonalItem, Preference, Preferences, Profile, SearchMode, Source, View } from './types';
+import type { CardResult, CatalogStatus, DiscoveryState, Filters, Movie, PersonalItem, Preference, Preferences, Profile, SearchMode, Source, View } from './types';
 
 const initialFilters: Filters = { q:'', genre:'', year:'', min_rating:'0', sort:'popular' };
 const errorMessage = (e:unknown) => e instanceof Error ? e.message : 'Something went wrong';
@@ -34,7 +34,9 @@ export default function App() {
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [semanticDraft, setSemanticDraft] = useState('');
   const [searchMode,setSearchMode]=useState<SearchMode>('hybrid');
-  const [semanticQuery, setSemanticQuery] = useState({q:'', run:0});
+  const [semanticQuery, setSemanticQuery] = useState({q:'', run:0,mode:'hybrid' as SearchMode});
+  const discoveryState=useRef<DiscoveryState|null>(null);
+  const [discoveryLog,setDiscoveryLog]=useState<{request:string;answer:string}[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [total, setTotal] = useState(0);
@@ -99,9 +101,11 @@ export default function App() {
         setResults(data.items.map(movie=>({movie})));setTotal(data.total);setTotalPages(data.total_pages);
         setStatus(data.items.length?'':!catalog?.counts[source] && source==='tmdb'?'No real movies imported yet. Configure your TMDB token and import movies, then refresh the catalog.':'No movies match your filters.');
       } else if(view==='semantic') {
-        const data=await client.semantic(source,semanticQuery.q,searchMode,s=>{if(active())setStatus(s);},controller.signal);
+        const data=await client.discover(source,semanticQuery.q,discoveryState.current,semanticQuery.mode,s=>{if(active())setStatus(s);},controller.signal);
         if(!active())return;
-        setResults(data.items);setTotal(data.items.length);setStatus((data.mode==='lexical-fallback'?'AI model unavailable. Showing keyword results only. ':data.mode==='hybrid'?'Ranked using keyword and semantic retrieval. ':'Keyword search using BM25. ')+(data.items.length?'':'No matching movies. ')+(data.truncated?'Local search limited to 2,000 popular titles.':''));
+        discoveryState.current=data.state;
+        setDiscoveryLog(log=>[...log,{request:semanticQuery.q,answer:data.answer}].slice(-4));
+        setResults(data.items);setTotal(data.items.length);setStatus(data.truncated?'Local search limited to 2,000 popular titles.':'');
       } else if(view==='library') {
         const items=(await client.library()).filter(item=>item.movie.source===source);
         if(!active())return;
@@ -130,7 +134,7 @@ export default function App() {
     }
     load().catch(e=>{if(active())setStatus(view==='semantic'?`Semantic search unavailable: ${errorMessage(e)}. Regular search still works.`:errorMessage(e));}).finally(()=>{if(active())setBusy(false);});
     return ()=>controller.abort();
-  },[catalog,source,view,filters,page,semanticQuery,profileRevision,personalMode,searchMode]);
+  },[catalog,source,view,filters,page,semanticQuery,profileRevision,personalMode]);
 
   function navigate(next:View) {
     if((next==='library'||next==='personal')&&!profile){setAuthOpen(true);return;}
@@ -138,10 +142,11 @@ export default function App() {
     setPage(1);setView(next);
   }
   function changeSource(next:Source) {
-    setSource(next);setDraft(initialFilters);setFilters(initialFilters);setPage(1);setView('discover');
+    discoveryState.current=null;setDiscoveryLog([]);setSource(next);setDraft(initialFilters);setFilters(initialFilters);setPage(1);setView('discover');
   }
   function search(e:FormEvent<HTMLFormElement>){e.preventDefault();setFilters({...draft});setPage(1);setView('discover');}
-  function semanticSearch(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!semanticDraft.trim())return;setSemanticQuery(({run})=>({q:semanticDraft.trim(),run:run+1}));setView('semantic');}
+  function semanticSearch(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!semanticDraft.trim())return;setSemanticQuery(({run})=>({q:semanticDraft.trim(),run:run+1,mode:searchMode}));setSemanticDraft('');setView('semantic');}
+  function resetDiscovery(){discoveryState.current=null;setDiscoveryLog([]);setSemanticDraft('');setView('discover');}
   async function save(id:number,pref:Preference){
     await client.save(id,pref);
     setPreferences(current=>{
@@ -178,7 +183,7 @@ export default function App() {
       {catalog&&source==='tmdb'&&catalog.counts.tmdb===0&&<div className="notice">No TMDB movies imported. Add your API Read Access Token to the private server configuration, import movies, then <button className="text-button" onClick={()=>setCatalogAttempt(n=>n+1)}>refresh catalog</button>. No fake titles are substituted here.</div>}
       {isCatalog&&catalog?.updated_at&&<div className="notice">Real TMDB movies · Catalog refreshed {new Date(catalog.updated_at).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"})}. Your ratings and watchlist stay in this browser.</div>}
       <Hero movie={hero} source={source} onOpen={setSelected}/>
-      <section className="discover-tools" aria-label="Search Cinemind"><form className="meaning-form" onSubmit={semanticSearch}><label htmlFor="meaning-query"><span className="sparkle" aria-hidden="true">✦</span> Search by keyword or meaning</label><div className="meaning-row"><input id="meaning-query" maxLength={500} required placeholder="A mind-bending film about a message from the future" value={semanticDraft} onChange={e=>setSemanticDraft(e.target.value)}/><button className="primary" type="submit" disabled={busy&&view==='semantic'}>AI search</button></div><div className="search-options"><label htmlFor="search-mode">Retrieval method <select id="search-mode" value={searchMode} onChange={e=>setSearchMode(e.target.value as SearchMode)}><option value="hybrid">Hybrid AI search</option><option value="lexical">Keywords only (offline)</option></select></label><small>Hybrid search downloads a local embedding model on first use; keyword search needs no model.</small></div></form>
+      <section className="discover-tools" aria-label="Search Cinemind"><form className="meaning-form" onSubmit={semanticSearch}><label htmlFor="meaning-query"><span className="sparkle" aria-hidden="true">✦</span> Search by keyword or meaning</label><div className="meaning-row"><input id="meaning-query" maxLength={500} required placeholder="A mind-bending film about a message from the future" value={semanticDraft} onChange={e=>setSemanticDraft(e.target.value)}/><button className="primary" type="submit" disabled={busy&&view==='semantic'}>AI search</button></div><div className="search-options"><label htmlFor="search-mode">Retrieval method <select id="search-mode" value={searchMode} onChange={e=>setSearchMode(e.target.value as SearchMode)}><option value="hybrid">Hybrid AI search</option><option value="lexical">Keywords only (offline)</option></select></label><small>Hybrid search downloads a local embedding model on first use; keyword search needs no model.</small></div>{discoveryLog.length>0&&<div className="discovery-history" aria-label="Discovery conversation" aria-live="polite">{discoveryLog.map((turn,i)=><div className="discovery-turn" key={i}><strong>{turn.request}</strong><p>{turn.answer}</p></div>)}<div className="discovery-actions"><small>Follow up with “more”, “why first”, or “more like [title]”.</small><button className="text-button" type="button" onClick={resetDiscovery}>Start over</button></div></div>}</form>
         <form className="filters" onSubmit={search}><label className="title-search">Title or keyword<input type="search" maxLength={200} placeholder="Search movies" value={draft.q} onChange={e=>setDraft({...draft,q:e.target.value})}/></label><label>Genre<select value={draft.genre} onChange={e=>setDraft({...draft,genre:e.target.value})}><option value="">All genres</option>{genres.map(g=><option key={g}>{g}</option>)}</select></label><label>Year<input type="number" min={1870} max={2200} placeholder="Any" value={draft.year} onChange={e=>setDraft({...draft,year:e.target.value})}/></label><label>Min. rating<select value={draft.min_rating} onChange={e=>setDraft({...draft,min_rating:e.target.value})}>{['0','6','7','8','9'].map(r=><option value={r} key={r}>{r==='0'?'Any':`${r}+`}</option>)}</select></label><label>Sort<select value={draft.sort} onChange={e=>setDraft({...draft,sort:e.target.value as Filters['sort']})}><option value="popular">Most voted</option><option value="rating">Rating</option><option value="newest">Newest</option><option value="title">Title</option></select></label><button className="secondary" type="submit">Explore</button></form></section>
       <section className="results" aria-labelledby="results-title"><div className="section-heading"><div><p className="catalog-caption">{catalogLabel}</p><h2 id="results-title">{viewTitles[view]}</h2></div><span className="muted">{total} {total===1?'movie':'movies'}</span></div>{view==="personal"&&(catalog?.matrix_available||catalog?.hybrid_available)&&<div className="personal-model"><label>Recommendation method <select value={!catalog?.hybrid_available&&personalMode==="hybrid"?"content":personalMode} onChange={e=>setPersonalMode(e.target.value as typeof personalMode)}>{catalog?.hybrid_available&&<option value="hybrid">Hybrid recommendations</option>}{catalog?.learned_available&&<option value="learned">Learning to rank (experimental)</option>}<option value="content">Content taste</option>{catalog?.matrix_available&&<option value="matrix">Learned audience taste</option>}</select></label>{(personalMode==="matrix"||(personalMode==="learned"&&catalog?.learned_available)||(personalMode==="hybrid"&&catalog?.hybrid_available))&&<a href="./movielens-license.txt" target="_blank" rel="noreferrer">MovieLens dataset license and attribution</a>}</div>}<p className="status" role="status">{status}</p><div className="movie-grid" aria-busy={busy}>{results.map(item=><MovieCard key={item.movie.id} item={item} onOpen={setSelected}/>)}</div>{view==='discover'&&totalPages>1&&<nav className="pagination" aria-label="Movie pages"><button className="secondary" onClick={()=>setPage(p=>p-1)} disabled={page<=1}>Previous</button><span>{page} / {totalPages}</span><button className="secondary" onClick={()=>setPage(p=>p+1)} disabled={page>=totalPages}>Next</button></nav>}</section>
     </main>

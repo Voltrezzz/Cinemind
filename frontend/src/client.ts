@@ -2,12 +2,13 @@ import { previewRequest } from '../../web/preview.mjs';
 import { createBrowserSearch } from '../../web/semantic.mjs';
 import { createHybridSearch } from '../../web/search_engine.mjs';
 import { graphFor } from '../../web/knowledge_graph.mjs';
+import { discoveryTurn } from '../../web/discovery.mjs';
 import { rankPreview, readPreferences, savePreference } from '../../web/personalization.mjs';
 import { audienceMatches } from '../../web/collaborative.mjs';
 import { matrixAvailable, rankMatrix } from '../../web/matrix.mjs';
 import { hybridAvailable, rankHybrid } from '../../web/hybrid.mjs';
 import { learnedAvailable, rankLearned } from '../../web/learning_to_rank.mjs';
-import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, SearchMode, SearchResult, GraphItem, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem, MatrixResult, HybridResult } from './types';
+import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, SearchMode, SearchResult, GraphItem, DiscoveryState, DiscoveryReply, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem, MatrixResult, HybridResult } from './types';
 
 // Static catalog modes run in the browser; the normal build uses FastAPI.
 export const isDemo = import.meta.env.MODE === 'demo';
@@ -102,6 +103,11 @@ export const client = {
     const data=await discoveryCatalog(movie.source,signal);
     if(signal?.aborted)throw new DOMException('Aborted','AbortError');
     return graphFor(data.movies).related(movie.id,6) as GraphItem[];
+  },
+  async discover(source:Source,message:string,state:DiscoveryState|null,mode:SearchMode,onProgress:(s:string)=>void,signal?:AbortSignal):Promise<DiscoveryReply> {
+    const data=await discoveryCatalog(source,signal);
+    const reply=await discoveryTurn(data.movies,message,state,{search:hybridSearch,mode,onProgress,signal}) as unknown as DiscoveryReply;
+    return {...reply,truncated:data.truncated};
   },
   async profile(): Promise<Profile | null> {
     if (isStatic) return { username: 'Local viewer' };

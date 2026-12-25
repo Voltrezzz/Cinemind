@@ -57,7 +57,9 @@ The [verified v2 release](https://github.com/Voltrezzz/Cinemind/actions/runs/516
 | [17 — Constraint extraction](docs/phase-17.md) | Explicit natural-language grammar for release year, minimum rating and genre constraints; strict pre-fusion filtering, follow-up constraint intersections, clarification on contradictions/missing metadata. |
 | [18 — Spell suggestions](docs/phase-18.md) | Catalog-derived dictionary, length buckets, bounded optimal string alignment distance, ambiguity abstention and user-confirmed search suggestions. |
 
-All five run against the real TMDB Pages snapshot without a new API key. The full local UI uses the same browser algorithms on a bounded metadata snapshot; the older standalone Python semantic endpoint remains available. Dense retrieval requires model/CDN access; embedded search diagnostics use explicit fixture encoders rather than claim real dense-model quality. The graph does not invent unavailable cast/director edges, and the dialogue does not use an LLM. Test suite and real catalog diagnostics are in CI; release evidence pending verification.
+All five run against the real TMDB Pages snapshot without a new API key. The full local UI uses the same browser algorithms on a bounded metadata snapshot; the older standalone Python semantic endpoint remains available. Dense retrieval requires model/CDN access; embedded search diagnostics use explicit fixture encoders rather than claim real dense-model quality. The graph does not invent unavailable cast/director edges, and the dialogue does not use an LLM.
+
+**Verified release:** [CI and deployed artifact](https://github.com/Voltrezzz/Cinemind/actions/runs/51731428847), 637 real TMDB movies, 80 Python + 26 JavaScript tests, three Chromium environments (demo, full app, real catalog) and Pages deployment passed. The [versioned catalog diagnostic](docs/evaluation/phase-18-search-diagnostics.json) found 634/634 distinct normalized titles at rank 1; for 120 generated transposition typos, 113 correct suggestions, 7 abstentions and 0 incorrect suggestions; 5,465 returned graph paths verified against actual metadata. This is a catalog-derived diagnostic, not a human-rated search relevance or independent natural-typo benchmark; dense inference/download reliability was not measured end-to-end in this release.
 
 ## Approved implementation roadmap
 
@@ -66,9 +68,9 @@ The next commits prioritize actual engineering over UI decorations. Planned item
 | Area | Selected work |
 | --- | --- |
 | Machine learning | A3 evaluation framework, A2 collaborative filtering, A4 matrix factorization, A1 hybrid ranking and A5 pairwise learning to rank (implemented, offline evaluated and public deployment verified). |
-| Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction (implemented, local regression passed, CI verification pending). |
+| Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction (implemented, tested and deployed; catalog/fixture diagnostics documented). |
 | Backend | C1 incremental ingestion; C2 enriched catalog; C3 layered caching; C4 PostgreSQL optimization; C7 approximate nearest-neighbor benchmarking; C10 production backend when hosting is approved. Prioritize necessary reliability controls over architectural complexity. |
-| DSA | D1 top-k heap; D2 inverted index; D3 graph traversal; D6 group rank aggregation; D7 LRU caching when justified. Additional optimization work when measurable. |
+| DSA | D1 top-k heap (existing ranking engine); D2 inverted index (Phase 14); D3 graph traversal (Phase 15); D6 group rank aggregation and D7 LRU caching when justified. Additional optimization work when measurable. |
 | Engineering | E1 load tests; E5 versioned dataset/model evidence; E2 decision records; E3 migrations and E4 security checks as needed. |
 
 ## Recruiter verification

@@ -1,0 +1,18 @@
+{
+  "workflow_run": "https://github.com/Voltrezzz/Cinemind/actions/runs/51731428847",
+  "source": "TMDB static catalog release on 2026-12-25",
+  "protocol": "Exact normalized title lookup; deterministic generated adjacent-letter swaps on unique title words, excluding swaps already in known vocabulary; top-3 graph connections per movie with source token/genre membership checks.",
+  "catalog_movies": 637,
+  "distinct_normalized_titles": 634,
+  "exact_title_top1": 634,
+  "generated_typo_cases": 120,
+  "correct_suggestions": 113,
+  "abstentions": 7,
+  "incorrect_suggestions": 0,
+  "verified_graph_paths": 5465,
+  "python_tests_passed": 80,
+  "javascript_tests_passed": 26,
+  "browser_smoke": "demo, local full app and real TMDB Pages artifact passed",
+  "pages_deployment": "success",
+  "limitations": "Catalog-derived exact-title and generated-typo checks are not independent user-query or human relevance benchmarks. Graph paths verify metadata membership, not semantic quality. Dense model adapter is tested with fixture vectors; end-to-end download and relevance of the external pretrained model were not measured in CI."
+}

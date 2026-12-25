@@ -196,4 +196,6 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Phase 17: rule-based structured constraints, strict eligibility before rank fusion, refinement and contradiction clarification. [Guide](docs/phase-17.md).
 - [x] Phase 18: catalog-vocabulary OSA edit-distance spelling suggestions, conservative abstention, explicit confirmation. [Guide](docs/phase-18.md).
 - [x] Local 26 JavaScript tests passed (10 new) and Python smoke script syntax verified; fixture-based model tests do not demonstrate live embedding quality.
-- [ ] Verify complete CI test suite, actual TMDB catalog diagnostics and Pages publishing; record measured evidence.
+- [x] First browser CI run [51731162960](https://github.com/Voltrezzz/Cinemind/actions/runs/51731162960) blocked deployment because a test selector ambiguously matched the navigation and form buttons; scoped the locator to the form and reran CI.
+- [x] Verify complete CI in [run 51731428847](https://github.com/Voltrezzz/Cinemind/actions/runs/51731428847): 637 real TMDB films, 80 Python and 26 JS tests, demo/full/real Chromium flows, frontend/container builds and Pages deployment passed. Actual catalog diagnostic: 634/634 distinct title top-1, 113/120 generated typo corrections, 7 abstentions, 0 incorrect suggestions, 5,465 verified graph paths. [Report](docs/evaluation/phase-18-search-diagnostics.json). No human relevance or real dense download benchmark claimed.
+- Search and AI roadmap complete. Next: C1 incremental ingestion, followed by approved backend/DSA/engineering stages.

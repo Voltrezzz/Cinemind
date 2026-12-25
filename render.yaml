@@ -1,0 +1,19 @@
+# Optional account server. Nothing here provisions a paid database or disk.
+# Use a separate persistent PostgreSQL project on an approved plan.
+services:
+  - type: web
+    name: cinemind-accounts
+    runtime: docker
+    plan: free
+    autoDeployTrigger: checksPass
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: python -m cinemind.hosted
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: PORT
+        value: "8000"
+      - key: CINEMIND_SECURE_COOKIES
+        value: "true"

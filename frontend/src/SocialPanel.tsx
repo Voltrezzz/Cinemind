@@ -26,7 +26,7 @@ export function SocialPanel({onOpen}:{onOpen:(id:number)=>void}) {
       <h3>Suggestions from friends</h3>{!data.suggestions.length&&<p className="muted">No recommendations sent to you yet.</p>}
       <div className="friend-feed">{data.suggestions.map(item=><button className="friend-movie" key={item.username+':'+item.movie.id} onClick={()=>onOpen(item.movie.id)}><Poster movie={item.movie}/><div><small>@{item.username} suggested</small><strong>{item.movie.title}</strong></div></button>)}</div>
       <h3>Friend activity</h3>{!data.activity.length&&<p className="muted">Watched films and recent ratings will appear here when you connect with friends.</p>}
-      <div className="friend-feed">{data.activity.map(item=><button className="friend-movie" key={item.username+':'+item.movie.id} onClick={()=>onOpen(item.movie.id)}><Poster movie={item.movie}/><div><small>@{item.username} {item.seen?'watched':'rated'}</small><strong>{item.movie.title}</strong>{item.rating!==null&&<span>★ {item.rating}/5 {item.rating>=4?' · Recommended by friend':''}</span>}</div></button>)}</div>
+      <div className="friend-feed">{data.activity.map(item=><button className="friend-movie" key={item.username+':'+item.movie.id} onClick={()=>onOpen(item.movie.id)}><Poster movie={item.movie}/><div><small>@{item.username} {item.seen?'watched':'rated'}</small><strong>{item.movie.title}</strong>{item.rating!==null&&<span>★ {item.rating}/5 {item.rating>=4?' · Highly rated by friend':''}</span>}</div></button>)}</div>
     </>}
   </section>;
 }

@@ -16,7 +16,7 @@ export interface Movie {
   details?: { runtime:number|null; original_language:string|null; cast:CatalogEntity[]; directors:CatalogEntity[]; keywords:CatalogEntity[]; fetched_at:number };
 }
 export interface CatalogEntity { id:number; name:string }
-export interface CatalogStatus { counts: Record<Source, number>; active_source: Source | null; updated_at?: string; matrix_available?: boolean; hybrid_available?: boolean; learned_available?: boolean }
+export interface CatalogStatus { counts: Record<Source, number>; active_source: Source | null; updated_at?: string; snapshot_available?:boolean; matrix_available?: boolean; hybrid_available?: boolean; learned_available?: boolean }
 export interface Filters { q: string; genre: string; year: string; min_rating: string; sort: Sort }
 export interface CatalogPage { items: Movie[]; total: number; page: number; total_pages: number }
 export interface Preference { rating: number | null; watchlisted: boolean; seen?:boolean }

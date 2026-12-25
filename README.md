@@ -185,6 +185,10 @@ Each import updates existing records by TMDB ID rather than creating duplicates.
 
 The public Pages build supports half-star ratings and a separate Watched category in browser storage. The full React/FastAPI deployment additionally supports persistent personal accounts, mutual friend requests, watched/rated activity, explicit film suggestions and anonymous community rating histograms. These need a persistent database and an HTTPS-hosted same-origin server; GitHub Pages by itself cannot share state between users. See [Phase 30](docs/phase-30-social-and-search.md).
 
+### Optional hosted social edition
+
+[Deploy account server on Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FVoltrezzz%2FCinemind) using the checked-in free web-service Blueprint and a persistent PostgreSQL connection string. Read [hosted deployment instructions](docs/hosted-accounts.md) first. No paid database, persistent disk or provider credential is created by the Blueprint.
+
 ## PostgreSQL (optional)
 
 SQLite is the zero-setup development default. To use the PostgreSQL adapter, install Docker and the optional Python dependency, then choose a local password. Use a URL-safe password for the connection string (or URL-encode its special characters).

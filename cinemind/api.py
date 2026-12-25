@@ -44,7 +44,7 @@ class FilmSuggestion(BaseModel):
 
 
 def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None = None,
-               settings: Settings | None = None) -> FastAPI:
+               settings: Settings | None = None, public_release=None) -> FastAPI:
     settings = settings or Settings.from_env()
     db = catalog or Catalog(settings.database_url)
     semantic_search = semantic or SemanticSearch()
@@ -188,7 +188,20 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
     @app.get("/api/catalog")
     def catalog_status():
         counts = db.source_counts()
-        return {"counts": counts, "active_source": "tmdb" if counts["tmdb"] else "demo" if counts["demo"] else None}
+        result={"counts": counts, "active_source": "tmdb" if counts["tmdb"] else "demo" if counts["demo"] else None}
+        if public_release is not None:
+            result["snapshot_available"]=True
+        return result
+
+    @app.get("/api/release/catalog")
+    def released_catalog():
+        if public_release is None:raise HTTPException(404,"No verified model snapshot")
+        return Response(public_release.catalog,media_type="application/json",headers={"Cache-Control":"public, max-age=300"})
+
+    @app.get("/movielens-license.txt")
+    def release_license():
+        if public_release is None:raise HTTPException(404,"No verified model snapshot")
+        return Response(public_release.license,media_type="text/plain")
 
     @app.get("/api/catalog/feed")
     def catalog_feed(source: Literal["tmdb", "demo"] = "tmdb", limit: int = Query(100, ge=1, le=100),

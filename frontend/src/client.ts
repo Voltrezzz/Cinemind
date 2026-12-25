@@ -20,9 +20,10 @@ export const isStatic = isDemo || isCatalog;
 const staticSource: Source = isCatalog ? 'tmdb' : 'demo';
 interface CatalogData { source: string; method: string; movies: Movie[]; updated_at?: string; recommendations?: Record<string, SimilarItem[]>; similarities?: Record<string, Record<string,number>>; vectors?: Record<string,Record<string,number>> }
 let staticPromise: Promise<CatalogData> | undefined;
+let hostedSnapshot = false;
 async function loadCatalog(): Promise<CatalogData> {
-  if (!isCatalog) return (await import('../../docs/static/catalog.json')).default as unknown as CatalogData;
-  const response = await fetch(new URL('catalog.json', document.baseURI));
+  if (isDemo) return (await import('../../docs/static/catalog.json')).default as unknown as CatalogData;
+  const response = await fetch(isStatic?new URL('catalog.json', document.baseURI):'/api/release/catalog');
   if (!response.ok) throw new Error('The TMDB catalog has not been published yet');
   const data = await response.json() as CatalogData;
   if (data.source !== 'tmdb' || !data.movies?.length || !data.vectors || data.movies.some(m => m.source !== 'tmdb' || m.id <= 0 || !data.vectors?.[m.id])) throw new Error('Invalid TMDB catalog');
@@ -60,6 +61,7 @@ const query = (params: Record<string, string>) => new URLSearchParams(Object.ent
 const discoveryCache = new Map<Source,{expires:number; value:{movies:Movie[]; truncated:boolean}}>();
 async function discoveryCatalog(source: Source,signal?:AbortSignal) {
   if(isStatic) return {movies:source===staticSource?(await staticData()).movies:[],truncated:false};
+  if(hostedSnapshot&&source==='tmdb')return {movies:(await staticData()).movies,truncated:false};
   const cached=discoveryCache.get(source);
   if(cached&&Date.now()<cached.expires)return cached.value;
   const movies:Movie[]=[];
@@ -72,15 +74,29 @@ async function discoveryCatalog(source: Source,signal?:AbortSignal) {
   discoveryCache.set(source,{expires:Date.now()+60_000,value:result});return result;
 }
 
+async function modelPreferences():Promise<Preferences>{
+  if(isStatic)return readPreferences(localStorage,staticSource) as Preferences;
+  const {items}=await privateRequest<{items:LibraryItem[]}>('/api/me/preferences');
+  return Object.fromEntries(items.map(({movie,rating,watchlisted,seen})=>[movie.id,{rating,watchlisted,seen}]));
+}
+
 export const client = {
-  async groupCatalog():Promise<Movie[]> {return isStatic?(await staticData()).movies:[];},
+  async groupCatalog():Promise<Movie[]> {return isStatic||hostedSnapshot?(await staticData()).movies:[];},
   async group(seeds:number[]):Promise<GroupItem[]> {return rankGroup(await staticData(),seeds,8) as GroupItem[];},
   async status(signal?: AbortSignal): Promise<CatalogStatus> {
     if (isStatic) {
       const data = await staticData();
       return { counts: { tmdb: isCatalog ? data.movies.length : 0, demo: isDemo ? data.movies.length : 0 }, active_source: staticSource, updated_at: data.updated_at, matrix_available: isCatalog && Boolean(matrixAvailable(data)), hybrid_available: isCatalog && hybridAvailable(data), learned_available: isCatalog && learnedAvailable(data) };
     }
-    return request('/api/catalog', signal);
+    const info=await request<CatalogStatus>('/api/catalog',signal);
+    hostedSnapshot=Boolean(info.snapshot_available);
+    if(hostedSnapshot){
+      try{
+        const data=await staticData();
+        return {...info,updated_at:data.updated_at,matrix_available:Boolean(matrixAvailable(data)),hybrid_available:hybridAvailable(data),learned_available:learnedAvailable(data)};
+      }catch{hostedSnapshot=false;return {...info,snapshot_available:false};}
+    }
+    return info;
   },
   async genres(source: Source, signal?: AbortSignal): Promise<string[]> {
     return (await request<{items: string[]}>(`/api/genres?source=${source}`, signal)).items;
@@ -89,12 +105,15 @@ export const client = {
     if (isStatic && source !== staticSource) return { items: [], total: 0, page, total_pages: 0 };
     return request(`/api/movies?${query({ ...filters, source, page: String(page), page_size: '24' })}`, signal);
   },
-  movie(id: number, signal?: AbortSignal): Promise<Movie> { return request(`/api/movies/${id}`, signal); },
+  async movie(id: number, signal?: AbortSignal): Promise<Movie> {
+    if(hostedSnapshot){const found=(await staticData()).movies.find(m=>m.id===id);if(signal?.aborted)throw new DOMException('Aborted','AbortError');if(found)return found;}
+    return request(`/api/movies/${id}`, signal);
+  },
   async similar(id: number, signal?: AbortSignal): Promise<SimilarItem[]> {
     return (await request<{items: SimilarItem[]}>(`/api/movies/${id}/recommendations?limit=8`, signal)).items;
   },
   async audience(id: number, signal?: AbortSignal): Promise<AudienceItem[]> {
-    if (!isCatalog) return [];
+    if (!isCatalog&&!hostedSnapshot) return [];
     const data = await staticData();
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     return audienceMatches(data, id) as unknown as AudienceItem[];
@@ -156,13 +175,13 @@ export const client = {
     return privateRequest(`/api/me/recommendations?source=${source}&limit=24`);
   },
   async matrix(): Promise<MatrixResult> {
-    if (!isCatalog) return {matchedRatings:0,ready:false,items:[]};
-    return rankMatrix(await staticData(), readPreferences(localStorage, staticSource), 24) as unknown as MatrixResult;
+    if (!isCatalog&&!hostedSnapshot) return {matchedRatings:0,ready:false,items:[]};
+    return rankMatrix(await staticData(), await modelPreferences(), 24) as unknown as MatrixResult;
   },
   async hybrid(): Promise<HybridResult> {
-    return rankHybrid(await staticData(), readPreferences(localStorage, staticSource), 24) as unknown as HybridResult;
+    return rankHybrid(await staticData(), await modelPreferences(), 24) as unknown as HybridResult;
   },
   async learned(): Promise<HybridResult> {
-    return rankLearned(await staticData(), readPreferences(localStorage, staticSource), 24) as unknown as HybridResult;
+    return rankLearned(await staticData(), await modelPreferences(), 24) as unknown as HybridResult;
   },
 };

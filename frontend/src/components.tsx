@@ -49,7 +49,7 @@ function RatingStars({value,disabled,onChange}:{value:number|null;disabled:boole
       const full=i+1,half=i+.5,fill=Math.max(0,Math.min(1,(hover??value??0)-i))*100;
       return <div className="split-star" key={full}><span className="star-base" aria-hidden="true">★<span className="star-fill" style={{width:`${fill}%`}}>★</span></span>
         <button className="star-target star-half" type="button" aria-label={`${half} stars`} aria-pressed={value===half} disabled={disabled} onMouseEnter={()=>setHover(half)} onClick={()=>onChange(half)}/>
-        <button className="star-target star-full" type="button" aria-label={`${full} ${full===1?'star':'stars'}${full===5?': Loved it':''}`} aria-pressed={value===full} disabled={disabled} onMouseEnter={()=>setHover(full)} onClick={()=>onChange(full)}/>
+        <button className="star-target star-full" type="button" aria-label={`${full} ${full===1?'star':'stars'}: ${['Disliked','Below average','Neutral','Liked','Loved it'][i]}`} aria-pressed={value===full} disabled={disabled} onMouseEnter={()=>setHover(full)} onClick={()=>onChange(full)}/>
       </div>;
     })}
   </div>;

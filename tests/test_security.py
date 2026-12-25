@@ -68,3 +68,13 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(headers[b"x-content-type-options"], b"nosniff")
         self.assertEqual(headers[b"x-frame-options"], b"DENY")
         self.assertIn(b"https://image.tmdb.org", headers[b"content-security-policy"])
+
+    def test_origin_fetch_metadata_and_content_length(self):
+        path='/api/auth/login';guard=SecurityMiddleware(self.echo)
+        base=[(b'x-cinemind-action',b'1'),(b'host',b'localhost:8000')]
+        accepted=self.run_request(guard,path,'POST',base+[(b'origin',b'http://localhost:8000'),(b'sec-fetch-site',b'same-origin'),(b'content-length',b'2')],(b'{}',))
+        self.assertEqual(accepted[0]['status'],200)
+        for headers in ([(b'origin',b'https://other.invalid')],[(b'origin',b'null')],[(b'sec-fetch-site',b'cross-site')],[(b'sec-fetch-site',b'same-site')],[(b'origin',b'http://localhost:8000'),(b'origin',b'http://localhost:8000')]):
+            self.assertEqual(self.run_request(guard,path,'POST',base+headers,(b'{}',))[0]['status'],403)
+        for length,status in ((b'99999',413),(b'-1',400),(b'3',400)):
+            self.assertEqual(self.run_request(guard,path,'POST',base+[(b'content-length',length)],(b'{}',))[0]['status'],status)

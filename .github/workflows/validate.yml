@@ -172,6 +172,11 @@ jobs:
             build/evaluation/http-load.json
             frontend/dist-catalog/release-manifest.json
           if-no-files-found: error
+      - name: Validate public artifact and public-only checkpoint boundary
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          TMDB_ACCESS_TOKEN: ${{ secrets.TMDB_ACCESS_TOKEN }}
+        run: python -m scripts.release_guard --release frontend/dist-catalog --checkpoint build/tmdb-ingest/public.sqlite3
       - name: Prepare real TMDB catalog artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3

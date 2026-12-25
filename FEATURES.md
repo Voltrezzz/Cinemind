@@ -79,6 +79,18 @@ Persist per-feed scan generations, page checkpoints and cohort membership using 
 
 **Verified real release:** [CI run 51788717517](https://github.com/Voltrezzz/Cinemind/actions/runs/51788717517): 638/638 real TMDB movies with allowlisted detail records, zero failed detail requests, 635/635 distinct normalized titles ranked first, 5,573 verified graph paths, 97 distinct Python tests passed across main and PostgreSQL integration jobs, 28 JS tests, TypeScript, Docker, Chromium and Pages deployment all passed. [Release/ANN report](docs/evaluation/phases-20-24-release.json). On 100 actual content queries, one-bit LSH multiprobe used 20.6% of candidates and obtained 34.3% exact-neighbor recall@10; p50 0.458 ms versus 1.522 ms exact on that CI runner. Because recall was low, exact ranking remains the default. This is algorithm agreement, not user relevance or a production latency SLA. The movie-night panel passed the static real-catalog mobile/browser smoke.
 
+## Phases 25–29 — Release engineering and security
+
+| Stage | Mechanism |
+| --- | --- |
+| [25 – HTTP load test](docs/phase-25.md) | 150 bounded loopback HTTP requests across three concurrency stages, real catalog, per-route latency/throughput/status, CI gate and artifact. |
+| [26 – Release provenance](docs/phase-26.md) | Independent pinned dataset/ license hashes, exact catalog bytes and canonical model hashes, versioned unsigned release manifest. |
+| [27 – ADRs](docs/architecture-decisions.md) | Four accepted architecture decisions with alternatives, constraints, evidence, revisit triggers and data-flow diagram. |
+| [28 – Schema migrations](docs/phase-28.md) | Transactional version/checksum ledger, concurrent startup serialization, non-destructive legacy adoption, SQLite/PostgreSQL tests. |
+| [29 – Security](docs/phase-29.md) | Origin/Fetch Metadata and length guards, strict Pages file and data allowlists, exact-secret scan and read-only public checkpoint inspection. |
+
+Release evidence pending integrated CI; no production throughput or comprehensive security certification is claimed.
+
 ## Approved implementation roadmap
 
 The next commits prioritize actual engineering over UI decorations. Planned items below are **not yet implemented**, even if an earlier basic version exists.
@@ -89,7 +101,7 @@ The next commits prioritize actual engineering over UI decorations. Planned item
 | Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction (implemented, tested and deployed; catalog/fixture diagnostics documented). |
 | Backend | C1 incremental ingestion, C2 enriched catalog, C3 layered caching, C4 revision-bound keyset pagination, C7 ANN benchmark (implemented, tested, release verified; ANN experimental); C10 production backend when hosting is approved. |
 | DSA | D1 top-k heap (ANN evaluation top-k); D2 inverted index (Phase 14); D3 graph traversal (Phase 15); D6 group rank aggregation (Phase 24); D7 LRU caching (Phase 21). |
-| Engineering | E1 load tests; E5 versioned dataset/model evidence; E2 decision records; E3 migrations and E4 security checks as needed. |
+| Engineering | E1 bounded HTTP load tests; E5 dataset/model release provenance; E2 ADRs; E3 migrations; E4 security controls and automated release gates (implemented; integrated release verification pending). |
 
 ## Recruiter verification
 

@@ -8,6 +8,28 @@ from collections import deque
 from math import ceil
 from threading import Lock
 from time import monotonic
+from urllib.parse import urlsplit
+
+
+def _origin(value):
+    try:
+        parsed=urlsplit(value.decode("ascii"))
+        if parsed.scheme not in {"http","https"} or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.path or parsed.query or parsed.fragment:
+            return None
+        return parsed.scheme,parsed.hostname.lower(),parsed.port or (443 if parsed.scheme=="https" else 80)
+    except (UnicodeError,ValueError):return None
+
+
+def same_origin_action(scope,headers):
+    """Accept same-origin browser writes or explicit non-browser clients, never forwarded host claims."""
+    fetch=[v for k,v in headers if k.lower()==b"sec-fetch-site"]
+    if fetch and (len(fetch)!=1 or fetch[0] not in {b"same-origin",b"none"}):return False
+    origins=[v for k,v in headers if k.lower()==b"origin"]
+    if not origins:return True
+    hosts=[v for k,v in headers if k.lower()==b"host"]
+    if len(origins)!=1 or len(hosts)!=1:return False
+    expected=_origin(scope.get("scheme","http").encode("ascii")+b"://"+hosts[0])
+    return expected is not None and _origin(origins[0])==expected
 
 
 class SlidingWindowLimiter:
@@ -59,6 +81,7 @@ class SecurityMiddleware:
                     b"x-content-type-options": b"nosniff",
                     b"x-frame-options": b"DENY",
                     b"referrer-policy": b"strict-origin-when-cross-origin",
+                    b"permissions-policy": b"camera=(), microphone=(), geolocation=()",
                 }
                 if private:
                     security[b"cache-control"] = b"no-store"
@@ -92,10 +115,16 @@ class SecurityMiddleware:
                 return
 
         if private and method not in {"GET", "HEAD", "OPTIONS"}:
-            if [value for key, value in headers if key.lower() == b"x-cinemind-action"] != [b"1"]:
+            if [value for key, value in headers if key.lower() == b"x-cinemind-action"] != [b"1"] or not same_origin_action(scope,headers):
                 await reject(403)
                 return
-        if api and method in {"POST", "PUT", "PATCH"}:
+        if api and method in {"POST", "PUT", "PATCH", "DELETE"}:
+            lengths=[v for k,v in headers if k.lower()==b"content-length"]
+            if lengths:
+                if len(lengths)!=1 or not lengths[0].isdigit() or len(lengths[0])>10:
+                    await reject(400);return
+                if int(lengths[0])>self.BODY_LIMIT:
+                    await reject(413);return
             chunks = bytearray()
             while True:
                 message = await receive()
@@ -108,6 +137,8 @@ class SecurityMiddleware:
                 chunks.extend(part)
                 if not message.get("more_body", False):
                     break
+            if lengths and len(chunks)!=int(lengths[0]):
+                await reject(400);return
             replayed = False
 
             async def bounded_receive():

@@ -220,3 +220,13 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] First integrated CI [51788571176](https://github.com/Voltrezzz/Cinemind/actions/runs/51788571176): 96 Python passed (one PostgreSQL test executed successfully in its separate integration job), 28 JS passed; release stopped at TypeScript TS7022 for cursor-page inference. Added an explicit page type and retriggered validation.
 - [x] [Corrected integrated CI run 51788717517](https://github.com/Voltrezzz/Cinemind/actions/runs/51788717517): 638/638 enriched movies, zero failed details, 97 distinct Python and 28 JS tests passed across jobs, PostgreSQL 16, all frontend/container builds, Chromium and Pages deployment succeeded. ANN multiprobe recall@10 34.3% on 100 queries; p50 0.458 ms vs 1.522 ms exact, not promoted to production. [Release evidence](docs/evaluation/phases-20-24-release.json).
 - Next: E1 load testing, E5 dataset/model evidence, E2 decision records, E3 migrations and E4 security checks.
+
+## Phases 25–29: release engineering and security
+
+- [x] E1 isolated bounded HTTP load harness, mixed workload, status/shape validation, per-route latency and CI report. [Guide](docs/phase-25.md).
+- [x] E5 versioned unsigned manifest binding actual input hashes, model sections, license and exact catalog bytes. [Guide](docs/phase-26.md).
+- [x] E2 architecture decisions and diagram with alternatives and trade-offs. [ADRs](docs/architecture-decisions.md).
+- [x] E3 transactional schema migrations, SQLite and PostgreSQL startup serialization, ledger, legacy adoption and rollback. [Guide](docs/phase-28.md).
+- [x] E4 request security hardening, public Pages and SQLite checkpoint privacy gates. [Guide](docs/phase-29.md).
+- [x] Local validation: 107 Python tests discovered (101 passed, six dependency/service-gated skips), 28 JavaScript tests passed. HTTP listener benchmark and real artifact security checks run on CI; local tests validate harness and guard logic without external data or sockets.
+- [ ] Verify integrated CI, actual load measurements, manifest and security guard, migration of warm checkpoint, browser and Pages deployment.

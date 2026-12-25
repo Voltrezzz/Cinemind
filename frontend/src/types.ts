@@ -32,6 +32,7 @@ export interface SemanticItem { movie: Movie; similarity: number }
 export type SearchMode = 'hybrid' | 'lexical';
 export interface SearchItem { movie: Movie; score: number; reason: string; lexicalRank: number | null; denseRank: number | null }
 export interface SearchResult { method: string; mode: SearchMode | 'lexical-fallback'; items: SearchItem[]; truncated?: boolean }
+export interface GraphItem { movie: Movie; score: number; paths: {kind: 'genre'|'plot-term'; label: string}[] }
 export interface PreferenceEvidence extends Preference { direction: 'positive' | 'negative'; pair: Evidence }
 export interface PersonalItem { movie: Movie; score: number; affinity: number; prior: number; because: string[]; evidence: PreferenceEvidence[] }
 export interface PersonalResult { personalized: boolean; items: PersonalItem[] }

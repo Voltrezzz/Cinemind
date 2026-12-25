@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { client } from './client';
-import type { AudienceItem, CardResult, Evidence, Movie, Preference, Profile, SimilarItem } from './types';
+import type { AudienceItem, CardResult, Evidence, GraphItem, Movie, Preference, Profile, SimilarItem } from './types';
 
 export const emptyPreference: Preference = { rating: null, watchlisted: false };
 export const similarityLabel = (score: number) => `${Math.round(score * 100)}% similarity`;
@@ -48,6 +48,7 @@ export function MovieDialog({ id, profile, preference, onSave, onOpen, onClose }
   const [movie, setMovie] = useState<Movie>();
   const [items, setItems] = useState<SimilarItem[]>([]);
   const [audience, setAudience] = useState<AudienceItem[]>([]);
+  const [connections,setConnections]=useState<GraphItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [similarLoading, setSimilarLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,6 +64,12 @@ export function MovieDialog({ id, profile, preference, onSave, onOpen, onClose }
     client.audience(id, controller.signal).then(r => { if (!controller.signal.aborted) setAudience(r); }).catch(() => {});
     return () => controller.abort();
   }, [id]);
+  useEffect(()=>{
+    if(!movie)return;
+    const controller=new AbortController();
+    client.graph(movie,controller.signal).then(rows=>{if(!controller.signal.aborted)setConnections(rows);}).catch(()=>{});
+    return()=>controller.abort();
+  },[movie]);
   async function persist(next: Preference) {
     setSaving(true); setFeedback('');
     try { await onSave(id, next); setFeedback('Saved. Your recommendations are updated.'); }
@@ -83,6 +90,7 @@ export function MovieDialog({ id, profile, preference, onSave, onOpen, onClose }
           {profile && <button className={`secondary ${preference.watchlisted?'selected':''}`} aria-pressed={preference.watchlisted} disabled={saving} onClick={()=>persist({...preference,watchlisted:!preference.watchlisted})}>{preference.watchlisted ? '✓ In your watchlist' : '+ Watchlist'}</button>}
           {feedback && <p className="preference-feedback" role="status">{feedback}</p>}</section>
         {audience.length > 0 && <section className="similar-section" aria-labelledby="audience-title"><h3 id="audience-title">Often liked together</h3><p className="muted">Films rated 4 stars or higher by the same historical MovieLens viewers, ranked by normalized audience overlap.</p><div className="similar-grid">{audience.map(item=><article className="similar-card" key={item.movie.id}><button className="similar-link" onClick={()=>onOpen(item.movie.id)} aria-label={`Audience match: ${item.movie.title}`}><Poster movie={item.movie}/><div><strong>{item.movie.title}</strong><small>{item.co_likes.toLocaleString()} shared positive ratings</small></div></button></article>)}</div><p className="muted" style={{marginTop:12,fontSize:12}}>MovieLens data: GroupLens Research, University of Minnesota (Harper &amp; Konstan, 2015). <a href="./movielens-license.txt" target="_blank" rel="noreferrer">Dataset license</a>. Historical overlap is not a prediction of enjoyment.</p></section>}
+        {connections.length>0&&<section className="similar-section" aria-labelledby="graph-title"><h3 id="graph-title">Catalog connections</h3><p className="muted">Explore two-hop relationships through shared catalog genres and synopsis terms.</p><div className="similar-grid">{connections.map(item=><article className="similar-card" key={item.movie.id}><button className="similar-link" onClick={()=>onOpen(item.movie.id)} aria-label={`Catalog connection: ${item.movie.title}`}><Poster movie={item.movie}/><div><strong>{item.movie.title}</strong><small>{item.paths.map(path=>`${path.kind==='genre'?'Genre':'Plot term'}: ${path.label}`).join(' · ')}</small></div></button></article>)}</div></section>}
         <section className="similar-section"><h3>Similar films</h3><p className="muted">Similarity measures catalog feature overlap, not the chance you will like the movie.</p>
           {similarLoading ? <p role="status">Finding related films…</p> : similarError ? <p role="alert" className="error">{similarError}</p> : !items.length ? <p className="muted">No similar films found in this catalog yet.</p> : <div className="similar-grid">{items.map(item=><article className="similar-card" key={item.movie.id}><button className="similar-link" onClick={()=>onOpen(item.movie.id)}><Poster movie={item.movie}/><div><strong>{item.movie.title}</strong><span className="match-label">{similarityLabel(item.similarity)}</span><small>{item.shared_genres.join(' · ') || item.shared_terms.join(' · ')}</small></div></button><EvidencePanel evidence={item.explanation}/></article>)}</div>}
         </section>

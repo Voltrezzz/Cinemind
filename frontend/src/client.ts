@@ -1,12 +1,13 @@
 import { previewRequest } from '../../web/preview.mjs';
 import { createBrowserSearch } from '../../web/semantic.mjs';
 import { createHybridSearch } from '../../web/search_engine.mjs';
+import { graphFor } from '../../web/knowledge_graph.mjs';
 import { rankPreview, readPreferences, savePreference } from '../../web/personalization.mjs';
 import { audienceMatches } from '../../web/collaborative.mjs';
 import { matrixAvailable, rankMatrix } from '../../web/matrix.mjs';
 import { hybridAvailable, rankHybrid } from '../../web/hybrid.mjs';
 import { learnedAvailable, rankLearned } from '../../web/learning_to_rank.mjs';
-import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, SearchMode, SearchResult, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem, MatrixResult, HybridResult } from './types';
+import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, SearchMode, SearchResult, GraphItem, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem, MatrixResult, HybridResult } from './types';
 
 // Static catalog modes run in the browser; the normal build uses FastAPI.
 export const isDemo = import.meta.env.MODE === 'demo';
@@ -96,6 +97,11 @@ export const client = {
     const catalog=await discoveryCatalog(source,signal);
     const result=await hybridSearch(catalog.movies,q,{limit:12,mode,onProgress,signal});
     return {...result,truncated:catalog.truncated};
+  },
+  async graph(movie:Movie,signal?:AbortSignal):Promise<GraphItem[]> {
+    const data=await discoveryCatalog(movie.source,signal);
+    if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+    return graphFor(data.movies).related(movie.id,6) as GraphItem[];
   },
   async profile(): Promise<Profile | null> {
     if (isStatic) return { username: 'Local viewer' };

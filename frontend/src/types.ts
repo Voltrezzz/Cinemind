@@ -44,3 +44,4 @@ export interface PersonalResult { personalized: boolean; items: PersonalItem[] }
 export interface MatrixResult { matchedRatings: number; ready: boolean; items: { movie: Movie; score: number }[] }
 export interface HybridResult { method: string; items: { movie: Movie; score: number; reason: string }[]; active: string[]; signalCount: number; matchedRatings: number }
 export interface CardResult { movie: Movie; similarity?: number; reason?: string; preference?: Preference }
+export interface GroupItem { movie:Movie; score:number; average:number; least:number; affinities:number[] }

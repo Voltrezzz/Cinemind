@@ -67,6 +67,18 @@ Persist per-feed scan generations, page checkpoints and cohort membership using 
 
 **Verified initial real release:** [CI run 51742198742](https://github.com/Voltrezzz/Cinemind/actions/runs/51742198742) resumed from page 4 after a process restart, processed 700 records over 35 pages, exported 636 real TMDB movies, and verified 636/636 unchanged on exact replay with zero writes and no catalog revision change. All 88 Python and 26 JS tests and Chromium checks passed; Pages deployed and public metadata cache saved. [Aggregate report](docs/evaluation/phase-19-ingestion.json). Cross-release restoration is pending the second run.
 
+## Phases 20–24 — Backend, DSA and measured engineering
+
+| Stage | Implemented mechanism |
+| --- | --- |
+| [20 – Enriched TMDB details](docs/phase-20.md) | Budgeted, TTL-based cached detail retrieval, allowlisted cast/director/keyword entities, ID-grounded graph and lexical metadata. |
+| [21 – Layered caching](docs/phase-21.md) | Public response LRU/TTL plus fitted-model cache; revision invalidation, concurrent-miss protection and private-data exclusion. |
+| [22 – Database seek pagination](docs/phase-22.md) | Revision-bound keyset cursor, consistent read snapshot, composite-index query plan and PostgreSQL integration job. |
+| [23 – ANN benchmark](docs/phase-23.md) | Deterministic sparse hyperplane LSH, multiprobe bucket retrieval, exact top-k recall, latency and candidate fraction; experimental only. |
+| [24 – Group ranking](docs/phase-24.md) | Per-viewer rank utilities, mean/least-misery compromise, seed exclusion and browser-local movie-night UI. |
+
+Local validation: 97 Python tests discovered (92 passed, five dependency/service-gated skips) and 28 JavaScript tests passed. The release workflow verifies the dependency-gated checks, real enrichment, browser UI and produces a real ANN report. Live release evidence is pending until CI completes. Phase 19's follow-up cache-restoration run was cancelled before ingestion; its first successful deployment remains verified.
+
 ## Approved implementation roadmap
 
 The next commits prioritize actual engineering over UI decorations. Planned items below are **not yet implemented**, even if an earlier basic version exists.
@@ -75,8 +87,8 @@ The next commits prioritize actual engineering over UI decorations. Planned item
 | --- | --- |
 | Machine learning | A3 evaluation framework, A2 collaborative filtering, A4 matrix factorization, A1 hybrid ranking and A5 pairwise learning to rank (implemented, offline evaluated and public deployment verified). |
 | Search and AI | B1 hybrid lexical/dense search; B2 knowledge graph; B3 grounded conversational discovery; B4 constraint extraction; B5 spell correction (implemented, tested and deployed; catalog/fixture diagnostics documented). |
-| Backend | C1 incremental ingestion (implemented, initial live deployment verified); C2 enriched catalog; C3 layered caching; C4 PostgreSQL optimization; C7 approximate nearest-neighbor benchmarking; C10 production backend when hosting is approved. Prioritize necessary reliability controls over architectural complexity. |
-| DSA | D1 top-k heap (existing ranking engine); D2 inverted index (Phase 14); D3 graph traversal (Phase 15); D6 group rank aggregation and D7 LRU caching when justified. Additional optimization work when measurable. |
+| Backend | C1 incremental ingestion (initial live deployment verified); C2 enriched catalog, C3 layered caching, C4 revision-bound keyset pagination, C7 ANN benchmark (implemented and locally tested; release verification pending); C10 production backend when hosting is approved. |
+| DSA | D1 top-k heap (ANN evaluation top-k); D2 inverted index (Phase 14); D3 graph traversal (Phase 15); D6 group rank aggregation (Phase 24); D7 LRU caching (Phase 21). |
 | Engineering | E1 load tests; E5 versioned dataset/model evidence; E2 decision records; E3 migrations and E4 security checks as needed. |
 
 ## Recruiter verification

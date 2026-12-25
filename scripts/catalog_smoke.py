@@ -185,6 +185,18 @@ def main(url):
         matching_titles = {m["title"] for m in data["movies"] if m["release_year"] == seed["release_year"]}
         assert all(title in matching_titles for title in page.locator(".movie-card h3").all_text_contents())
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Discovery mobile width overflow"
+        page.get_by_role("button", name="Discover", exact=True).click()
+        group = page.locator(".group-night")
+        group.locator("summary").click()
+        favorites = sorted(data["movies"],key=lambda m:(-m["vote_count"],m["id"]))[:2]
+        for index, favorite in enumerate(favorites,1):
+            group.get_by_label(f"Viewer {index}").select_option(str(favorite["id"]))
+        group.get_by_role("button",name="Find group picks").click()
+        expect(group.get_by_role("status")).to_contain_text("group picks")
+        expect(group.locator(".movie-card").first).to_be_visible()
+        for favorite in favorites:
+            expect(group.get_by_role("button",name=f"View {favorite['title']}",exact=True)).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Group picker mobile width overflow"
         assert not errors, errors
         assert not api_calls, "Static catalog unexpectedly called a private API"
         browser.close()

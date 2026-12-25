@@ -9,6 +9,8 @@ import { audienceMatches } from '../../web/collaborative.mjs';
 import { matrixAvailable, rankMatrix } from '../../web/matrix.mjs';
 import { hybridAvailable, rankHybrid } from '../../web/hybrid.mjs';
 import { learnedAvailable, rankLearned } from '../../web/learning_to_rank.mjs';
+import { rankGroup } from '../../web/group.mjs';
+import type { GroupItem } from './types';
 import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, SearchMode, SearchResult, GraphItem, DiscoveryState, DiscoveryReply, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem, MatrixResult, HybridResult } from './types';
 
 // Static catalog modes run in the browser; the normal build uses FastAPI.
@@ -71,6 +73,8 @@ async function discoveryCatalog(source: Source,signal?:AbortSignal) {
 }
 
 export const client = {
+  async groupCatalog():Promise<Movie[]> {return isStatic?(await staticData()).movies:[];},
+  async group(seeds:number[]):Promise<GroupItem[]> {return rankGroup(await staticData(),seeds,8) as GroupItem[];},
   async status(signal?: AbortSignal): Promise<CatalogStatus> {
     if (isStatic) {
       const data = await staticData();

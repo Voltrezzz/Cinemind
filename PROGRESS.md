@@ -207,4 +207,15 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Add `sync-tmdb` and public-only SQLite checkpoint export, cache restore/save, deliberate process restart and actual cohort replay verification in CI.
 - [x] Pass eight new ingestion/retry tests plus 16 existing catalog, TMDB and cache tests; document [architecture and limits](docs/phase-19.md).
 - [x] Verify real TMDB restart/replay and full release in [run 51742198742](https://github.com/Voltrezzz/Cinemind/actions/runs/51742198742): 35 pages, resumed at page 4, 700 received / 636 exported, 636 unchanged on exact replay and unchanged revision, 88 Python + 26 JS tests and Chromium passed, Pages deploy/cache save succeeded. [Aggregate report](docs/evaluation/phase-19-ingestion.json).
-- [ ] Verify cross-release checkpoint restoration and real delta counts on a subsequent release.
+- [ ] Verify cross-release checkpoint restoration and real delta counts on a subsequent release. [Follow-up run](https://github.com/Voltrezzz/Cinemind/actions/runs/51742846980) was cancelled before ingestion; original deployment remains valid.
+
+## Phases 20–24: backend and DSA
+
+- [x] C2 enriched provider metadata, refresh budgets/staleness reporting, real cast and director graph edges, lexical indexing and movie details. [Guide](docs/phase-20.md).
+- [x] C3/D7 public revision-aware LRU/TTL response cache, invalidation and coalescing. [Guide](docs/phase-21.md).
+- [x] C4 keyset feed with revision-bound cursors, SQLite index plan and disposable PostgreSQL service integration. [Guide](docs/phase-22.md).
+- [x] C7 exact-vs-LSH benchmark with artifact output; leave exact retrieval in production. [Guide](docs/phase-23.md).
+- [x] D6 local movie-night group aggregation, per-viewer similarities and group interface. [Guide](docs/phase-24.md).
+- [x] Local test run: 92 Python passed of 97 discovered (5 skipped due to test dependencies/service), 28 JavaScript passed. Local TypeScript build unavailable because frontend dependencies are not installed.
+- [ ] Verify full CI including PostgreSQL, real enrichment, ANN measurements, Chromium and Pages deployment.
+- Next: E1 load testing, E5 dataset/model evidence, E2 decision records, E3 migrations and E4 security checks.

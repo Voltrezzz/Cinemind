@@ -138,6 +138,9 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
           python -m cinemind.export_hybrid --dataset build/movielens-mirror --catalog frontend/dist-catalog/catalog.json --origin 'andres-alcala-gtz/movielens@8837c5aba46d0f0d2d86ddcbf79a1f8ad1f70e4c (mirror)'
+      - name: Measure bounded local HTTP load on real catalog
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: python -m scripts.load_benchmark --catalog frontend/dist-catalog/catalog.json --output build/evaluation/http-load.json
       - name: Validate the real catalog browser interface
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
@@ -153,6 +156,14 @@ jobs:
         with:
           name: ann-evaluation
           path: build/evaluation/ann.json
+      - name: Upload HTTP load and release provenance evidence
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-engineering-evidence
+          path: |
+            build/evaluation/http-load.json
+          if-no-files-found: error
       - name: Prepare real TMDB catalog artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3

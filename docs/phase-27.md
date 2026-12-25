@@ -1,0 +1,3 @@
+# Phase 27: Architecture decision records (E2)
+
+[Architecture decisions](architecture-decisions.md) document the real data path, trust boundary and separate backend, four accepted decisions, alternatives, trade-offs, and measurable triggers for reconsideration. The ADR set covers static hosting, checkpoint/cache design, exact-vs-approximate retrieval, schema evolution and release integrity. Records are intended to be superseded rather than silently overwritten. The README links the ADR set for review. This is explicit design reasoning, not a claim that every alternative was implemented or benchmarked.

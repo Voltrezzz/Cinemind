@@ -8,6 +8,8 @@ Cinemind is a portfolio project that develops from a searchable movie catalog in
 
 **For recruiters:** [Engineering features, algorithms, evidence and roadmap](FEATURES.md). This is the technical feature inventory behind the public interface; it distinguishes completed implementations from planned work.
 
+**Architecture:** [Decision records and data-flow diagram](docs/architecture-decisions.md) explain deployment, database/cache, retrieval and release-integrity trade-offs. The live catalog publishes a [versioned release manifest](https://voltrezzz.github.io/Cinemind/release-manifest.json) when the updated release passes CI.
+
 ## Phase 1
 
 - Import real movie metadata from TMDB (discover or title search).

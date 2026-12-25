@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, StrictBool, StrictInt
 from .catalog import Catalog
 from .config import Settings
 from .recommendation import METHOD
-from .cache import CatalogModelCache
+from .cache import CatalogModelCache, CatalogResponseCache
 from .security import SecurityMiddleware
 from .semantic import MODEL_ID, SEMANTIC_METHOD, SemanticSearch, SemanticUnavailable
 from .profiles import Profiles, SESSION_SECONDS
@@ -38,6 +38,7 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
     semantic_search = semantic or SemanticSearch()
     profiles = Profiles(db)
     models = CatalogModelCache(db)
+    responses = CatalogResponseCache(db)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -131,7 +132,7 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
 
     @app.get("/api/genres")
     def genres(source: Literal["auto", "tmdb", "demo"] = "auto"):
-        return {"items": db.genres(source)}
+        return responses.get(("genres",source), lambda: {"items": db.genres(source)})
 
     @app.get("/api/catalog")
     def catalog_status():
@@ -147,7 +148,8 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
                page: int = Query(1, ge=1, le=10000),
                page_size: int = Query(24, ge=1, le=100),
                source: Literal["auto", "tmdb", "demo"] = "auto"):
-        return db.search(q, genre, year, min_rating, sort, page, page_size, source)
+        key = (q, genre, year, min_rating, sort, page, page_size, source)
+        return responses.get(("search", *key), lambda: db.search(*key))
 
     @app.get("/api/movies/{movie_id}")
     def movie(movie_id: int):
@@ -158,11 +160,13 @@ def create_app(catalog: Catalog | None = None, semantic: SemanticSearch | None =
 
     @app.get("/api/movies/{movie_id}/recommendations")
     def recommendations(movie_id: int, limit: int = Query(10, ge=1, le=50)):
-        model = models.get(movie_id=movie_id)
-        if model is None or movie_id not in model.movies:
-            raise HTTPException(404, "Movie not found")
-        return {"movie_id": movie_id, "method": METHOD,
-                "catalog_size": len(model.movies), "items": model.rank(movie_id, limit)}
+        def load():
+            model = models.get(movie_id=movie_id)
+            if model is None or movie_id not in model.movies:
+                raise HTTPException(404, "Movie not found")
+            return {"movie_id": movie_id, "method": METHOD,
+                    "catalog_size": len(model.movies), "items": model.rank(movie_id, limit)}
+        return responses.get(("recommendations", movie_id, limit), load)
 
     @app.get("/api/semantic-search")
     def search_by_meaning(q: str = Query(..., min_length=1, max_length=500),

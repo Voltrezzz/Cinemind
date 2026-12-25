@@ -1,0 +1,5 @@
+# Phase 21: Layered bounded caching (C3 / D7)
+
+The backend fitted-model cache is complemented by a process-local `CatalogResponseCache`, applied only to public genres, filtered movie listings and related-film endpoints. The key includes every query parameter or movie ID and limit. Its ordered dictionary implements O(1) LRU promotion/eviction, bounded to 128 entries, with a 60-second monotonic TTL. A single lock coalesces concurrent misses; each lookup checks the committed catalog revision, and a second revision check prevents caching results across a concurrent import. Deep copies isolate callers from cached mutable objects; failures are never cached. Account and preference endpoints never use this cache.
+
+The lock serializes misses for different keys, trading parallelism for simplicity. Every request still checks the database revision. This is not a distributed Redis cache or an HTTP edge cache, and no latency gain is claimed without measurements. Tests verify TTL, LRU, copy isolation, invalidation, failure, concurrent coalescing and stale-fill avoidance.

@@ -217,5 +217,6 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] C7 exact-vs-LSH benchmark with artifact output; leave exact retrieval in production. [Guide](docs/phase-23.md).
 - [x] D6 local movie-night group aggregation, per-viewer similarities and group interface. [Guide](docs/phase-24.md).
 - [x] Local test run: 92 Python passed of 97 discovered (5 skipped due to test dependencies/service), 28 JavaScript passed. Local TypeScript build unavailable because frontend dependencies are not installed.
+- [x] First integrated CI [51788571176](https://github.com/Voltrezzz/Cinemind/actions/runs/51788571176): 96 Python passed (one PostgreSQL test executed successfully in its separate integration job), 28 JS passed; release stopped at TypeScript TS7022 for cursor-page inference. Added an explicit page type and retriggered validation.
 - [ ] Verify full CI including PostgreSQL, real enrichment, ANN measurements, Chromium and Pages deployment.
 - Next: E1 load testing, E5 dataset/model evidence, E2 decision records, E3 migrations and E4 security checks.

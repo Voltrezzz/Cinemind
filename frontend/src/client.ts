@@ -65,7 +65,7 @@ async function discoveryCatalog(source: Source,signal?:AbortSignal) {
   const movies:Movie[]=[];
   let cursor:string|null=null;
   for(let page=0;page<20;page++){
-    const part=await request<{items:Movie[];next_cursor:string|null;revision:number}>(`/api/catalog/feed?${query({source,limit:'100',cursor:cursor??''})}`,signal);
+    const part:{items:Movie[];next_cursor:string|null;revision:number}=await request(`/api/catalog/feed?${query({source,limit:'100',cursor:cursor??''})}`,signal);
     movies.push(...part.items);cursor=part.next_cursor;if(!cursor)break;
   }
   const result={movies,truncated:cursor!==null};

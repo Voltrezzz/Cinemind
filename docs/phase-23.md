@@ -1,0 +1,5 @@
+# Phase 23: Approximate nearest-neighbor experiment (C7)
+
+`python -m scripts.ann_benchmark catalog.json --output report.json` uses the exported normalized sparse content vectors. A deterministic BLAKE2b feature-to-Rademacher projection builds six 8-bit random-hyperplane LSH tables. For a query film, bucket unions (either exact or Hamming distance one) produce a candidate set; exact sparse cosine rescoring and heap top-k preserve stable vote-count/ID ties. No fake fallback to full scan is used to inflate recall. Build time and exact/approximate p50 and p95 latency, mean candidate count/fraction, and exact-neighbor recall@10 are reported on 100 reproducibly selected movies. Queries without positive exact neighbors are explicitly excluded from recall. CI uploads the report against real TMDB vectors.
+
+This measures agreement with the exact content recommender, not human relevance, and is not a FAISS/MiniLM ANN benchmark. At a catalog of hundreds of movies, Python hashing and multiprobe overhead can exceed exact scan cost; the experiment never silently changes production ranking. Determinism and identical-vector recall are tested on fixtures.

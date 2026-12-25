@@ -142,10 +142,17 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
           node scripts/search_smoke.mjs frontend/dist-catalog/catalog.json
+          python -m scripts.ann_benchmark frontend/dist-catalog/catalog.json --output build/evaluation/ann.json
           mkdir -p build/real-pages/Cinemind
           cp -a frontend/dist-catalog/. build/real-pages/Cinemind/
           python -m http.server 8002 --bind 127.0.0.1 --directory build/real-pages > /tmp/cinemind-real.log 2>&1 &
           python scripts/catalog_smoke.py http://127.0.0.1:8002/Cinemind/
+      - name: Upload measured ANN evaluation
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ann-evaluation
+          path: build/evaluation/ann.json
       - name: Prepare real TMDB catalog artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3

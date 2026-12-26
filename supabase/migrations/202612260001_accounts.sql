@@ -202,7 +202,7 @@ language sql stable security definer set search_path = '' as $$
     select jsonb_build_object(
         'count',(select coalesce(sum(n),0) from counts),
         'mean',(select round(sum(rating*n)/nullif(sum(n),0),2) from counts),
-        'distribution',(select jsonb_agg(to_jsonb(b) order by b.rating) from bins)
+        'distribution',(select jsonb_agg(to_jsonb(b) order by b.rating) from bins b)
     );
 $$;
 

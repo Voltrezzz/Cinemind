@@ -28,8 +28,14 @@ Deployment status (2026-12-26): the dedicated Cinemind Free project in Mumbai
 has been provisioned and the account migration applied successfully. The Pages
 site URL and redirect are configured, email confirmation is enabled, and only
 the public project URL and publishable key are checked into this repository.
-Custom SMTP and real two-account end-to-end verification are still pending;
-the built-in email service is not suitable for public signup.
+Custom SMTP is configured through Brevo using its domain-free verified sender,
+port 587, a dedicated active SMTP-only credential and Cinemind as the sender
+name. The credential is stored encrypted by Supabase, never in the repository.
+Brevo's freemail sender rewriting may affect appearance/deliverability. The
+owner will test real verification delivery later; delivery and two-account
+end-to-end verification are still pending. The dedicated key expires after
+one year (2027-12-26) or 90 days without use, whichever comes first. Rotate it
+before expiration. No paid service or domain was purchased.
 
 1. Create a free project at [Supabase](https://supabase.com/dashboard). Do not
    enable paid resources. Use a unique strong database password and save it

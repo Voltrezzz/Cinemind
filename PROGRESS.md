@@ -259,7 +259,7 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Public configuration publishing guard and PostgreSQL/SDK browser test coverage.
 - [x] Provision dedicated free Supabase project in Mumbai, run migration, configure Pages redirect and email confirmation, and connect the public project configuration.
 - [x] Live PostgreSQL verification: four private tables, RLS enabled on all, no direct private schema access for anonymous or authenticated browser roles, public aggregate allowed, anonymous preference writes denied, authenticated preference RPC granted, initial community rating count zero.
-- [ ] Configure custom SMTP for public verified email deliveries (built-in SMTP is restricted to project team addresses).
+- [x] Configure domain-free custom SMTP: Brevo verified sender, dedicated active standard SMTP credential, port 587, Cinemind sender name, Supabase encrypted credential storage. No paid service or domain purchased. First delivery remains unverified.
 - [ ] Verify live signups, ratings and friend interactions against the provisioned service.
 
 ## Phase 33 - Polished profile, guest-first ratings, friend ratings and reviews
@@ -267,5 +267,7 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Profile avatar and film diary with counts, rating histogram, library tabs and review date; richer Discover filters and auth panel; remove redundant real-catalog notice.
 - [x] Guest draft isolation and transactional conflict-preserving Supabase import, precise rating modification dates and movie-specific accepted-friend ratings.
 - [x] Bounded TMDB review excerpts added to trusted detail refresh with original review link; no private keys or full reviews published.
-- [x] Local Python tests: 118 discovered, 110 passed, eight service/dependency-gated skips; 32 JavaScript tests passed. Live migration verified: rating timestamp exists, both new RPCs reject anonymous execution and permit authenticated execution. TypeScript, PostgreSQL integration, demo/full Chromium and real TMDB enrichment passed in run 51977065270; real-catalog Chromium stopped on an ambiguous new heading locator. Corrected heading and test; rerun pending.
-- [ ] Configure domain-free custom SMTP in dedicated Supabase project after provider sign-in and sender verification; test real external signup and account flows.
+- [x] Local Python tests: 118 discovered, 110 passed, eight service/dependency-gated skips; 32 JavaScript tests passed. Live migration verified: rating timestamp exists, both new RPCs reject anonymous execution and permit authenticated execution. First run 51977065270 stopped at an ambiguous heading locator; corrected and validated in [run 51977776736](https://github.com/Voltrezzz/Cinemind/actions/runs/51977776736): TypeScript, PostgreSQL, demo/full and real-catalog Chromium, TMDB enrichment, release guard and Pages deployment all successful.
+- [x] Live site smoke: 585 real movies, redesigned filters, no redundant TMDB banner, 4.5-star guest draft without community mutation, three Interstellar TMDB review previews, no friend section for a guest, and enabled account sign-in.
+- [x] Brevo account verified and custom SMTP saved in Supabase. Dedicated key expires 2027-12-26 or after 90 days of inactivity; rotate before expiry. Only encrypted server-side configuration contains the key.
+- [ ] Owner will test verified signup later; first transactional email, real authentication, multi-account ratings and friendship flows still need end-to-end confirmation.

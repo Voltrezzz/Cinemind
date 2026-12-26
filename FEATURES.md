@@ -119,7 +119,7 @@ Discover owns both catalog filtering and semantic search as internal modes. AI s
 
 ## Phase 32 — Supabase authentication and shared PostgreSQL film diary
 
-Guest-first browsing with verified email/password accounts, durable half-star ratings, watched tracking, watchlists, private recommendations and consent-based friends. PostgreSQL enforces account ownership and friendship authorization through role-restricted RPCs over a private RLS schema; community ratings expose only aggregates. The TMDB catalog stays on GitHub Pages. The public Supabase project is connected; verified public email delivery remains a separate provisioning step. [Architecture, setup and tests](docs/phase-32-supabase.md).
+Guest-first browsing with verified email/password accounts, durable half-star ratings, watched tracking, watchlists, private recommendations and consent-based friends. PostgreSQL enforces account ownership and friendship authorization through role-restricted RPCs over a private RLS schema; community ratings expose only aggregates. The TMDB catalog stays on GitHub Pages. The public Supabase project is connected and custom Brevo SMTP is configured without a domain; real signup delivery and live multi-account verification remain pending. [Architecture, setup and tests](docs/phase-32-supabase.md).
 
 ## Phase 33 - Film diary, guest drafts and social review context
 

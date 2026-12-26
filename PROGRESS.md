@@ -261,3 +261,11 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Live PostgreSQL verification: four private tables, RLS enabled on all, no direct private schema access for anonymous or authenticated browser roles, public aggregate allowed, anonymous preference writes denied, authenticated preference RPC granted, initial community rating count zero.
 - [ ] Configure custom SMTP for public verified email deliveries (built-in SMTP is restricted to project team addresses).
 - [ ] Verify live signups, ratings and friend interactions against the provisioned service.
+
+## Phase 33 - Polished profile, guest-first ratings, friend ratings and reviews
+
+- [x] Profile avatar and film diary with counts, rating histogram, library tabs and review date; richer Discover filters and auth panel; remove redundant real-catalog notice.
+- [x] Guest draft isolation and transactional conflict-preserving Supabase import, precise rating modification dates and movie-specific accepted-friend ratings.
+- [x] Bounded TMDB review excerpts added to trusted detail refresh with original review link; no private keys or full reviews published.
+- [x] Local Python tests: 118 discovered, 110 passed, eight service/dependency-gated skips; 32 JavaScript tests passed. TypeScript/browser and live migration verification pending.
+- [ ] Configure domain-free custom SMTP in dedicated Supabase project after provider sign-in and sender verification; test real external signup and account flows.

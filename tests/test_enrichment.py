@@ -36,9 +36,16 @@ class EnrichmentTests(unittest.TestCase):
     def test_request_append(self):
         def opener(req,timeout):
             parts=urlparse(req.full_url)
-            self.assertTrue(parts.path.endswith('/movie/1'));self.assertEqual(parse_qs(parts.query)['append_to_response'],['credits,keywords'])
+            self.assertTrue(parts.path.endswith('/movie/1'));self.assertEqual(parse_qs(parts.query)['append_to_response'],['credits,keywords,reviews'])
             return io.BytesIO(json.dumps(details(1)).encode())
         self.assertEqual(TMDBClient('secret',opener=opener).movie_details(1)['id'],1)
+
+    def test_public_review_preview_allowlist(self):
+        data=details(1);data['reviews']={'results':[{'id':'review-1','author':'Viewer','content':'A thoughtful film. '*30,'author_details':{'rating':8,'username':'not exported'},'created_at':'2026-01-01T12:30:00Z','url':'https://example.invalid'}]*4}
+        rows=normalize_details(1,data)['reviews'];self.assertEqual(len(rows),3)
+        self.assertEqual(set(rows[0]),{'id','author','excerpt','rating','date'})
+        self.assertLessEqual(len(rows[0]['excerpt']),240);self.assertEqual(rows[0]['rating'],8)
+        self.assertNotIn('username',json.dumps(rows))
 
     def test_budget_refresh_stale_failure_and_current_cohort(self):
         with tempfile.TemporaryDirectory() as tmp:

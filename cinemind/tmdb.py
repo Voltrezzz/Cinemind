@@ -88,7 +88,7 @@ class TMDBClient:
     def movie_details(self, movie_id: int):
         if type(movie_id) is not int or movie_id <= 0:
             raise ValueError("Invalid TMDB movie ID")
-        return self._get(f"/movie/{movie_id}", {"language": "en-US", "append_to_response": "credits,keywords"})
+        return self._get(f"/movie/{movie_id}", {"language": "en-US", "append_to_response": "credits,keywords,reviews"})
 
     @staticmethod
     def normalize(item: dict, genres: dict[int, str]) -> Movie:

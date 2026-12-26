@@ -11,7 +11,8 @@ import { hybridAvailable, rankHybrid } from '../../web/hybrid.mjs';
 import { learnedAvailable, rankLearned } from '../../web/learning_to_rank.mjs';
 import { rankGroup } from '../../web/group.mjs';
 import { supabaseAccounts } from './supabaseAccounts';
-import type { GroupItem, CommunityRatings, SocialData, FriendAction } from './types';
+import type { GroupItem, CommunityRatings, SocialData, FriendAction, FriendRating } from './types';
+import type { GuestRatings } from './guestRatings';
 import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, SearchMode, SearchResult, GraphItem, DiscoveryState, DiscoveryReply, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem, MatrixResult, HybridResult } from './types';
 
 // Static catalog modes run in the browser; the normal build uses FastAPI.
@@ -77,7 +78,7 @@ async function discoveryCatalog(source: Source,signal?:AbortSignal) {
 
 async function modelPreferences():Promise<Preferences>{
   if(isDemo)return readPreferences(localStorage,staticSource) as Preferences;
-  if(isCatalog)return Object.fromEntries((await supabaseAccounts.preferences()).map(({movie_id,rating,watchlisted,seen})=>[movie_id,{rating,watchlisted,seen}]));
+  if(isCatalog)return Object.fromEntries((await supabaseAccounts.preferences()).map(({movie_id,...pref})=>[movie_id,pref]));
   const {items}=await privateRequest<{items:LibraryItem[]}>('/api/me/preferences');
   return Object.fromEntries(items.map(({movie,rating,watchlisted,seen})=>[movie.id,{rating,watchlisted,seen}]));
 }
@@ -168,6 +169,16 @@ export const client = {
     const activity=rows.activity.flatMap(({movie_id,...row})=>{const movie=movies.get(movie_id);return movie?[{...row,movie}]:[];});
     const suggestions=rows.suggestions.flatMap(({movie_id,...row})=>{const movie=movies.get(movie_id);return movie?[{...row,movie}]:[];});
     return {friends:rows.friends,activity,suggestions};
+  },
+  async friendRatings(id:number,signal?:AbortSignal):Promise<FriendRating[]> {
+    if(isDemo)return [];
+    if(isCatalog)return supabaseAccounts.friendRatings(id,signal);
+    return (await this.social()).activity.filter(row=>row.movie.id===id&&row.rating!==null).map(row=>({username:row.username,rating:row.rating!}));
+  },
+  async claimRatings(ratings:GuestRatings):Promise<{imported:number;preserved:number}> {
+    if(isCatalog){const ids=new Set((await staticData()).movies.map(m=>m.id));return supabaseAccounts.claimRatings(Object.fromEntries(Object.entries(ratings).filter(([id])=>ids.has(Number(id)))));}
+    const existing=new Map((await this.library()).map(item=>[item.movie.id,item]));let imported=0,preserved=0;
+    for(const [id,rating] of Object.entries(ratings)){const pref=existing.get(Number(id));if(pref?.rating!=null){preserved++;continue;}await this.save(Number(id),{rating,watchlisted:pref?.watchlisted??false,seen:pref?.seen??false});imported++;}return {imported,preserved};
   },
   async friend(username:string,action:FriendAction):Promise<void> {
     if(isCatalog)return supabaseAccounts.friend(username,action);

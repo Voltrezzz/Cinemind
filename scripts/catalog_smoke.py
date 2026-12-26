@@ -26,9 +26,12 @@ def main(url):
         assert 0 < data["enrichment"]["covered"] == len(enriched) <= len(data["movies"])
         for movie in enriched:
             detail = movie["details"]
-            assert set(detail) == {"runtime", "original_language", "cast", "directors", "keywords", "fetched_at"}
+            assert set(detail) in ({"runtime", "original_language", "cast", "directors", "keywords", "fetched_at"}, {"runtime", "original_language", "cast", "directors", "keywords", "fetched_at", "reviews"})
             for field in ("cast", "directors", "keywords"):
                 assert all(set(entity) == {"id", "name"} and entity["id"] > 0 and entity["name"] for entity in detail[field])
+            if "reviews" in detail:
+                assert len(detail["reviews"])<=3
+                assert all(set(r)=={"id","author","excerpt","rating","date"} and len(r['excerpt'])<=240 for r in detail['reviews'])
     assert any(m["poster_url"] for m in data["movies"])
     model = data["collaborative"]
     catalog_ids = {m["id"] for m in data["movies"]}
@@ -76,7 +79,9 @@ def main(url):
         unconfigured.goto(url)
         expect(unconfigured.locator(".movie-card")).to_have_count(24)
         unconfigured.locator(".movie-card").first.click()
-        unconfigured.get_by_role("button",name="Sign in to rate",exact=True).click()
+        unconfigured.get_by_role("button",name="4.5 stars",exact=True).click()
+        expect(unconfigured.get_by_role("button",name="4.5 stars",exact=True)).to_have_attribute("aria-pressed","true")
+        unconfigured.get_by_role("button",name="Save to account",exact=True).click()
         expect(unconfigured.get_by_text("Online accounts are not connected yet.",exact=False)).to_be_visible()
         expect(unconfigured.get_by_role("region",name="Account").get_by_role("button",name="Sign in",exact=True)).to_be_disabled()
         unconfigured.close()
@@ -87,7 +92,8 @@ def main(url):
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda req: api_calls.append(req.url) if "api.themoviedb.org" in req.url or "/api/" in req.url else None)
         page.goto(url)
-        expect(page.get_by_text("Real TMDB movies", exact=False)).to_be_visible()
+        expect(page.get_by_text("Real TMDB movies", exact=False)).to_have_count(0)
+        expect(page.get_by_role("heading",name="Find your next film")).to_be_visible()
         expect(page.locator(".movie-card")).to_have_count(24)
         navigation = page.get_by_role("navigation", name="Main navigation")
         expect(navigation.get_by_role("button", name="AI search", exact=True)).to_have_count(0)
@@ -96,12 +102,19 @@ def main(url):
         expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
         page.locator(".movie-card").first.click()
         guest_dialog=page.get_by_role("dialog")
-        expect(guest_dialog.get_by_role("button",name="4.5 stars",exact=True)).to_have_count(0)
-        guest_dialog.get_by_role("button",name="Sign in to rate",exact=True).click()
+        guest_dialog.get_by_role("button",name="4.5 stars",exact=True).click()
+        expect(guest_dialog.get_by_role("button",name="4.5 stars",exact=True)).to_have_attribute("aria-pressed","true")
+        assert not provider.preferences['alice'], "Guest draft must remain private"
+        expect(guest_dialog.get_by_role("region",name="Friends who rated this film")).to_have_count(0)
+        expect(guest_dialog.get_by_role("region",name="TMDB reviews")).to_be_visible()
+        guest_dialog.get_by_role("button",name="Save to account",exact=True).click()
         login(page,"alice",panel_open=True)
         # Successful login returns the member to the film they were viewing.
         expect(page.get_by_role("dialog").locator("#movie-title")).to_be_visible()
-        expect(page.get_by_role("dialog").get_by_role("button",name="4.5 stars",exact=True)).to_be_visible()
+        expect(page.get_by_role("dialog").get_by_role("button",name="4.5 stars",exact=True)).to_have_attribute("aria-pressed","true")
+        assert next(iter(provider.preferences['alice'].values()))['rating']==4.5
+        page.get_by_role("dialog").get_by_role("button",name="Clear",exact=True).click()
+        expect(page.get_by_role("dialog").get_by_role("button",name="4.5 stars",exact=True)).to_have_attribute("aria-pressed","false")
         page.get_by_role("button",name="Close movie details").click()
         page.get_by_role("button", name="For you").click()
         expect(page.locator("#meaning-query")).to_have_count(0)
@@ -129,6 +142,12 @@ def main(url):
         dialog.get_by_role("button", name="Close movie details").click()
         page.get_by_role("button", name="My library").click()
         expect(page.locator(".movie-card")).to_have_count(1)
+        page.get_by_role("button",name="alice",exact=True).click()
+        expect(page.get_by_role("region",name="Your profile")).to_be_visible()
+        expect(page.get_by_role("heading",name="Film diary & library")).to_be_visible()
+        expect(page.get_by_role("button",name="Rated 1",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Rated 1",exact=True).click()
+        expect(page.locator('.diary-entry')).to_have_count(1)
         page.reload()
         expect(page.get_by_role("button", name="alice",exact=True)).to_be_visible()
         page.get_by_role("button", name="My library").click()
@@ -257,6 +276,7 @@ def main(url):
         bob.get_by_role("button",name="Refresh",exact=True).click()
         expect(bob.locator(".friend-feed").first.locator(".friend-movie").first).to_be_visible()
         bob.locator(".friend-feed").first.locator(".friend-movie").first.click()
+        expect(bob.get_by_role("region",name="Friends who rated this film")).to_contain_text("@alice")
         bob.get_by_role("dialog").get_by_role("button",name="3.5 stars",exact=True).click()
         expect(bob.get_by_role("dialog").get_by_text("4.00 / 5",exact=True)).to_be_visible()
         bob.get_by_role("button",name="Close movie details").click()

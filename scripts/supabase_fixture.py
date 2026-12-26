@@ -90,8 +90,22 @@ class SupabaseFixture:
             return send({"username":name,"id":self.users[name]["id"]})
         if rpc == "preferences":
             return send(list(self.preferences[name].values()))
+        if rpc == "claim_guest_ratings":
+            imported=preserved=0
+            for key,rating in body['p_ratings'].items():
+                mid=int(key);row=self.preferences[name].get(mid,{"movie_id":mid,"rating":None,"watchlisted":False,"seen":False})
+                if row['rating'] is not None:preserved+=1;continue
+                self.preferences[name][mid]={**row,"rating":rating,"rated_at":int(time.time()),"updated_at":int(time.time())};imported+=1
+            return send({"imported":imported,"preserved":preserved})
+        if rpc == "friend_ratings":
+            result=[]
+            for pair,(_,accepted) in self.friendships.items():
+                if name not in pair or not accepted:continue
+                other=next(x for x in pair if x!=name);rating=self.preferences[other].get(body['p_movie_id'],{}).get('rating')
+                if rating is not None:result.append({'username':other,'rating':rating})
+            return send(result)
         if rpc == "save_preference":
-            row={"movie_id":body["p_movie_id"],"rating":body["p_rating"],"watchlisted":body["p_watchlisted"],"seen":body["p_seen"]}
+            row={"movie_id":body["p_movie_id"],"rating":body["p_rating"],"watchlisted":body["p_watchlisted"],"seen":body["p_seen"],"rated_at":int(time.time()) if body['p_rating'] is not None else None,"updated_at":int(time.time())}
             if row["rating"] is None and not row["watchlisted"] and not row["seen"]:
                 self.preferences[name].pop(row["movie_id"],None)
             else:

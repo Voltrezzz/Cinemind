@@ -1,6 +1,7 @@
 """Bounded, refreshable public TMDB detail metadata; only allowlisted fields persist."""
 import json
 import time
+from math import isfinite
 
 from .tmdb import TMDBError
 
@@ -31,11 +32,28 @@ def normalize_details(movie_id, data):
     credits, keywords = data["credits"], data["keywords"]
     runtime = data.get("runtime")
     language = data.get("original_language")
+    reviews = []
+    # Only public, bounded review previews; do not store account details, avatars,
+    # arbitrary URLs or complete reviews. React renders excerpts as text.
+    rows = data.get("reviews", {}).get("results", []) if isinstance(data.get("reviews"), dict) else []
+    if isinstance(rows, list):
+        for row in rows:
+            if not isinstance(row, dict): continue
+            rid, author, content = row.get("id"), row.get("author"), row.get("content")
+            if not all(isinstance(x, str) and x.strip() for x in (rid, author, content)): continue
+            rating = row.get("author_details", {}).get("rating") if isinstance(row.get("author_details"), dict) else None
+            if type(rating) not in (int, float) or not isfinite(rating) or not 0 <= rating <= 10: rating = None
+            date = row.get("created_at")
+            excerpt = " ".join(content.split())
+            if len(excerpt) > 240: excerpt = excerpt[:237].rsplit(" ", 1)[0] + "…"
+            reviews.append({"id":rid[:80],"author":author.strip()[:80],"excerpt":excerpt,"rating":rating,
+                            "date":date[:10] if isinstance(date,str) and len(date)>=10 else None})
+            if len(reviews) >= 3: break
     return {"runtime": runtime if type(runtime) is int and 0 < runtime <= 1440 else None,
             "original_language": language if isinstance(language, str) and len(language) <= 12 else None,
             "cast": _entities(credits["cast"], 12),
             "directors": _entities(credits["crew"], 6, lambda row: row.get("job") == "Director"),
-            "keywords": _entities(keywords["keywords"], 30)}
+            "keywords": _entities(keywords["keywords"], 30), "reviews": reviews}
 
 
 def enrich(db, client, movies, budget=700, *, now=None, sleep=time.sleep):
@@ -47,7 +65,7 @@ def enrich(db, client, movies, budget=700, *, now=None, sleep=time.sleep):
                     db.execute(conn, "SELECT movie_id, fetched_at, payload FROM movie_details_v1").fetchall()}
     eligible = [m for m in movies if m.source == "tmdb" and m.id > 0]
     # Missing records first, then oldest stale records; popularity breaks ties.
-    due = sorted((m for m in eligible if m.id not in existing or now-existing[m.id][0] >= TTL),
+    due = sorted((m for m in eligible if m.id not in existing or "reviews" not in existing[m.id][1] or now-existing[m.id][0] >= TTL),
                  key=lambda m: (existing.get(m.id, (-1, None))[0], -m.vote_count, m.id))
     stats = {"eligible": len(eligible), "due": len(due), "attempted": 0, "refreshed": 0, "failed": 0}
     streak = 0

@@ -105,7 +105,7 @@ The next commits prioritize actual engineering over UI decorations. Planned item
 
 ## Recruiter verification
 
-Start with the [live site](https://voltrezzz.github.io/Cinemind/), then inspect the source, [CI runs](https://github.com/Voltrezzz/Cinemind/actions), [development checkpoints](PROGRESS.md), and linked technical guides. The visible Pages application is a static snapshot with local preferences; it does not host a live Python service or persistent cross-device accounts. Future backend deployment requires a separately approved host.
+Start with the [live site](https://voltrezzz.github.io/Cinemind/), then inspect the source, [CI runs](https://github.com/Voltrezzz/Cinemind/actions), [development checkpoints](PROGRESS.md), and linked technical guides. Pages hosts the real public TMDB snapshot; a separate provisioned Supabase PostgreSQL service handles persistent cross-device accounts. The optional Python service remains separately deployable. Public verified signup requires custom SMTP.
 
 ## Phase 30 — Responsive AI search and social film diary
 
@@ -119,4 +119,8 @@ Discover owns both catalog filtering and semantic search as internal modes. AI s
 
 ## Phase 32 — Supabase authentication and shared PostgreSQL film diary
 
-Guest-first browsing with verified email/password accounts, durable half-star ratings, watched tracking, watchlists, private recommendations and consent-based friends. PostgreSQL enforces account ownership and friendship authorization through role-restricted RPCs over a private RLS schema; community ratings expose only aggregates. The TMDB catalog stays on GitHub Pages. The public project connection and verified email delivery must be provisioned before live account creation. [Architecture, setup and tests](docs/phase-32-supabase.md).
+Guest-first browsing with verified email/password accounts, durable half-star ratings, watched tracking, watchlists, private recommendations and consent-based friends. PostgreSQL enforces account ownership and friendship authorization through role-restricted RPCs over a private RLS schema; community ratings expose only aggregates. The TMDB catalog stays on GitHub Pages. The public Supabase project is connected; verified public email delivery remains a separate provisioning step. [Architecture, setup and tests](docs/phase-32-supabase.md).
+
+## Phase 33 - Film diary, guest drafts and social review context
+
+An account profile includes an initial-based avatar, film totals, personal rating histogram, dated ratings and searchable-by-sort library tabs for all/rated/watched/watchlisted films. Guests can choose half-star ratings before signing in, with private tab-scoped drafts that are transferred on explicit authentication using a bounded transactional RPC; existing ratings and watchlist/watched flags are preserved. A movie-specific accepted-friend rating RPC avoids the social feed's 100-event limit. TMDB review previews are fetched only by trusted catalog ingestion, bounded to three text excerpts and linked to the original review page. Redesigned Discover filters and account panel remain responsive and keyboard-accessible. [Implementation and verification](docs/phase-33-film-diary.md).

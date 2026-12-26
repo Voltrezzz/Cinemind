@@ -102,7 +102,7 @@ def exercise(browser, url, demo, output):
     page.get_by_role("button", name="Start over", exact=True).click()
 
     page.get_by_role("searchbox").fill("The Last Signal")
-    page.get_by_role("button", name="Explore", exact=True).click()
+    page.get_by_role("button", name="Explore films", exact=True).click()
     expect(page.locator(".movie-card")).to_have_count(1)
     title.click()
     dialog = page.get_by_role("dialog")

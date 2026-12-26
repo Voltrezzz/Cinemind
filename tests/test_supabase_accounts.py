@@ -47,6 +47,7 @@ class PostgreSQLAccountsTests(unittest.TestCase):
           select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$""")
         sql = Path("supabase/migrations/202612260001_accounts.sql").read_text(encoding="utf-8")
         conn.execute(sql)
+        conn.execute(Path("supabase/migrations/202612270001_film_diary.sql").read_text(encoding="utf-8"))
         for uid, name in [(self.ALICE,"Alice"),(self.BOB,"bob"),(self.EVE,"eve")]:
             conn.execute("insert into auth.users values (%s,%s)", (uid,Jsonb({"username":name})))
         with self.assertRaises(psycopg.errors.UniqueViolation):
@@ -67,6 +68,10 @@ class PostgreSQLAccountsTests(unittest.TestCase):
             self.assertEqual(call("community", 42)["count"], 0)
             with self.assertRaises(psycopg.errors.InsufficientPrivilege):
                 call("save_preference",42,4.5,False,True)
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                call("claim_guest_ratings",Jsonb({"42":4.5}))
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                call("friend_ratings",42)
             as_user(self.ALICE)
             self.assertEqual(call("me")["username"],"alice")
             with self.assertRaises(psycopg.errors.InsufficientPrivilege):
@@ -75,6 +80,11 @@ class PostgreSQLAccountsTests(unittest.TestCase):
                 call("save_preference",42,4.2,False,True)
             call("save_preference",42,4.5,True,True)
             call("save_preference",43,None,True,False)
+            self.assertEqual(call("claim_guest_ratings",Jsonb({"42":2.5,"44":3.5})),{"imported":1,"preserved":1})
+            rows={r['movie_id']:r for r in call('preferences')}
+            self.assertEqual(rows[42]['rating'],4.5);self.assertTrue(rows[42]['seen']);self.assertTrue(rows[42]['watchlisted']);self.assertIsNotNone(rows[44]['rated_at'])
+            with self.assertRaises(psycopg.errors.InvalidParameterValue):call('claim_guest_ratings',Jsonb({'45':3.2}))
+            call('save_preference',44,None,False,False)
             self.assertEqual(len(call("preferences")),2)
             self.assertEqual(call("preferences")[0]["watchlisted"],True)
             call("friend","bob","request")
@@ -87,12 +97,14 @@ class PostgreSQLAccountsTests(unittest.TestCase):
             self.assertEqual(call("preferences"),[])
             self.assertEqual(call("social")["friends"],[{"username":"alice","status":"incoming"}])
             self.assertEqual(call("social")["activity"],[])
+            self.assertEqual(call("friend_ratings",42),[])
             call("friend","alice","accept")
             activity=call("social")["activity"]
             self.assertEqual(len(activity),1)
             self.assertEqual(activity[0]["movie_id"],42)
             self.assertNotIn("watchlisted",activity[0])
             self.assertNotIn("user_id",activity[0])
+            self.assertEqual(call('friend_ratings',42),[{'username':'alice','rating':4.5}])
             call("save_preference",42,3.5,False,False)
             as_user(self.ALICE)
             call("suggest_film","bob",42)
@@ -101,6 +113,7 @@ class PostgreSQLAccountsTests(unittest.TestCase):
             self.assertEqual(call("social")["suggestions"][0]["movie_id"],42)
             as_user(self.EVE)
             self.assertEqual(call("social"),{"friends":[],"activity":[],"suggestions":[]})
+            self.assertEqual(call('friend_ratings',42),[])
             as_user()
             aggregate=call("community",42)
             self.assertEqual(aggregate["count"],2)
@@ -109,6 +122,7 @@ class PostgreSQLAccountsTests(unittest.TestCase):
             as_user(self.BOB)
             call("friend","alice","remove")
             self.assertEqual(call("social"),{"friends":[],"activity":[],"suggestions":[]})
+            self.assertEqual(call('friend_ratings',42),[])
             as_user(self.ALICE)
             self.assertEqual(call("social")["friends"],[])
             call("save_preference",42,None,False,False)

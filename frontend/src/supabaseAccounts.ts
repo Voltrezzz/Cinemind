@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { CommunityRatings, Friend, FriendAction, Preference, Profile } from './types';
+import type { CommunityRatings, Friend, FriendAction, FriendRating, Preference, Profile } from './types';
+import type { GuestRatings } from './guestRatings';
 
 export type PreferenceRow = Preference & { movie_id: number };
 type SocialRow = { username: string; movie_id: number; updated_at: number };
@@ -106,6 +107,8 @@ export const supabaseAccounts = {
     return () => { stopped = true; clearTimeout(timer); unsubscribe?.(); };
   },
   preferences() { return rpc<PreferenceRow[]>('cinemind_preferences'); },
+  claimRatings(ratings:GuestRatings) {return rpc<{imported:number;preserved:number}>('cinemind_claim_guest_ratings',{p_ratings:ratings});},
+  friendRatings(movie_id:number,signal?:AbortSignal){return rpc<FriendRating[]>('cinemind_friend_ratings',{p_movie_id:movie_id},signal);},
   async save(movie_id: number, pref: Preference) {
     await rpc('cinemind_save_preference', { p_movie_id: movie_id, p_rating: pref.rating, p_watchlisted: pref.watchlisted, p_seen: !!pref.seen });
   },

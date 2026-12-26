@@ -10,6 +10,7 @@ import { matrixAvailable, rankMatrix } from '../../web/matrix.mjs';
 import { hybridAvailable, rankHybrid } from '../../web/hybrid.mjs';
 import { learnedAvailable, rankLearned } from '../../web/learning_to_rank.mjs';
 import { rankGroup } from '../../web/group.mjs';
+import { supabaseAccounts } from './supabaseAccounts';
 import type { GroupItem, CommunityRatings, SocialData, FriendAction } from './types';
 import type { CatalogStatus, CatalogPage, Filters, Source, Movie, SimilarItem, SemanticItem, SearchMode, SearchResult, GraphItem, DiscoveryState, DiscoveryReply, Profile, LibraryItem, Preference, Preferences, PersonalResult, AudienceItem, MatrixResult, HybridResult } from './types';
 
@@ -75,7 +76,8 @@ async function discoveryCatalog(source: Source,signal?:AbortSignal) {
 }
 
 async function modelPreferences():Promise<Preferences>{
-  if(isStatic)return readPreferences(localStorage,staticSource) as Preferences;
+  if(isDemo)return readPreferences(localStorage,staticSource) as Preferences;
+  if(isCatalog)return Object.fromEntries((await supabaseAccounts.preferences()).map(({movie_id,rating,watchlisted,seen})=>[movie_id,{rating,watchlisted,seen}]));
   const {items}=await privateRequest<{items:LibraryItem[]}>('/api/me/preferences');
   return Object.fromEntries(items.map(({movie,rating,watchlisted,seen})=>[movie.id,{rating,watchlisted,seen}]));
 }
@@ -138,40 +140,61 @@ export const client = {
     return spellerFor(data.movies).suggest(q);
   },
   async profile(): Promise<Profile | null> {
-    if (isStatic) return { username: 'Local viewer' };
+    if (isDemo) return { username: 'Local viewer' };
+    if (isCatalog) return supabaseAccounts.profile();
     try { return await privateRequest<Profile>('/api/me'); } catch { return null; }
   },
-  auth(mode: 'login' | 'register', username: string, password: string): Promise<Profile> {
+  async accountsConfigured():Promise<boolean> {return !isCatalog || supabaseAccounts.configured();},
+  subscribeAccount(onChange:(identity:string|null)=>void):()=>void {return isCatalog?supabaseAccounts.subscribe(onChange):()=>{};},
+  auth(mode: 'login' | 'register', username: string, password: string, email = ''): Promise<Profile|null> {
+    if(isCatalog)return supabaseAccounts.auth(mode,username,password,email);
     return privateRequest(`/api/auth/${mode}`, 'POST', { username, password });
   },
-  async signOut(): Promise<void> { await privateRequest('/api/auth/logout', 'POST'); },
+  async signOut(): Promise<void> {
+    if(isCatalog)return supabaseAccounts.signOut();
+    await privateRequest('/api/auth/logout', 'POST');
+  },
   async communityRatings(id:number, signal?:AbortSignal):Promise<CommunityRatings|null> {
-    if(isStatic)return null;
+    if(isDemo)return null;
+    if(isCatalog)return await supabaseAccounts.configured()?supabaseAccounts.community(id,signal):null;
     const response=await fetch('/api/movies/'+id+'/community-ratings',{signal,cache:'no-store'});
     if(!response.ok)throw new Error('Could not load community ratings');
     return response.json();
   },
-  social():Promise<SocialData> { return privateRequest('/api/me/social'); },
+  async social():Promise<SocialData> {
+    if(!isCatalog)return privateRequest('/api/me/social');
+    const [rows,data]=await Promise.all([supabaseAccounts.social(),staticData()]);
+    const movies=new Map(data.movies.map(movie=>[movie.id,movie]));
+    const activity=rows.activity.flatMap(({movie_id,...row})=>{const movie=movies.get(movie_id);return movie?[{...row,movie}]:[];});
+    const suggestions=rows.suggestions.flatMap(({movie_id,...row})=>{const movie=movies.get(movie_id);return movie?[{...row,movie}]:[];});
+    return {friends:rows.friends,activity,suggestions};
+  },
   async friend(username:string,action:FriendAction):Promise<void> {
+    if(isCatalog)return supabaseAccounts.friend(username,action);
     await privateRequest('/api/me/friends','POST',{username,action});
   },
   async suggestFilm(username:string,movie_id:number):Promise<void> {
+    if(isCatalog)return supabaseAccounts.suggestFilm(username,movie_id);
     await privateRequest('/api/me/suggestions','POST',{username,movie_id});
   },
   async library(): Promise<LibraryItem[]> {
     if (isStatic) {
-      const prefs = readPreferences(localStorage, staticSource) as Preferences;
+      const prefs = await modelPreferences();
       const data = await staticData();
       return data.movies.filter(m => prefs[m.id]).map(movie => ({movie, ...prefs[movie.id]}));
     }
     return (await privateRequest<{items: LibraryItem[]}>('/api/me/preferences')).items;
   },
   async save(id: number, pref: Preference): Promise<void> {
-    if (isStatic) { savePreference(localStorage, id, pref, staticSource); return; }
+    if (isDemo) { savePreference(localStorage, id, pref, staticSource); return; }
+    if (isCatalog) {
+      if (!(await staticData()).movies.some(movie => movie.id===id)) throw new Error('Film not in the current catalog');
+      return supabaseAccounts.save(id,pref);
+    }
     await privateRequest(`/api/me/preferences/${id}`, 'PUT', pref);
   },
   async personalized(source: Source): Promise<PersonalResult> {
-    if (isStatic) return rankPreview(await staticData(), readPreferences(localStorage, staticSource), 24) as unknown as PersonalResult;
+    if (isStatic) return rankPreview(await staticData(), await modelPreferences(), 24) as unknown as PersonalResult;
     return privateRequest(`/api/me/recommendations?source=${source}&limit=24`);
   },
   async matrix(): Promise<MatrixResult> {

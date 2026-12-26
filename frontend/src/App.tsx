@@ -5,6 +5,7 @@ import { emptyPreference, MovieCard, MovieDialog } from './components';
 import { featuredMovies, HeroCarousel } from './HeroCarousel';
 import { GroupNight } from './GroupNight';
 import { SocialPanel } from './SocialPanel';
+import { AccountPanel } from './AccountPanel';
 import type { CardResult, CatalogStatus, DiscoveryState, Filters, Movie, PersonalItem, Preference, Preferences, Profile, SearchMode, Source, View } from './types';
 
 const initialFilters: Filters = { q:'', genre:'', year:'', min_rating:'0', sort:'popular' };
@@ -47,6 +48,13 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [authNotice,setAuthNotice]=useState('');
+  const [accountsConfigured,setAccountsConfigured]=useState<boolean|null>(null);
+  const [accountEpoch,setAccountEpoch]=useState(0);
+  const pendingMovie=useRef<number|null>(null);
+  const pendingView=useRef<View|null>(null);
+  const accountIdentity=useRef<string|null>(null);
+  const authAction=useRef(false);
   const [selected, setSelected] = useState<number|null>(null);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
 
@@ -64,6 +72,7 @@ export default function App() {
 
   useEffect(()=>{
     let stopped=false;
+    client.accountsConfigured().then(value=>{if(!stopped)setAccountsConfigured(value);}).catch(e=>{if(!stopped){setAccountsConfigured(false);setAuthError(errorMessage(e));}});
     client.profile().then(async p=>{
       if (stopped) return;
       if (p) {
@@ -71,10 +80,19 @@ export default function App() {
         if(stopped) return;
         setPreferences(Object.fromEntries(items.map(({movie,rating,watchlisted,seen})=>[movie.id,{rating,watchlisted,seen:seen??false}])));
       }
+      accountIdentity.current=p?.id??null;
       setProfile(p);
     }).catch(e=>{if(!stopped)setAuthError(errorMessage(e));}).finally(()=>{if(!stopped)setProfileReady(true);});
     return ()=>{stopped=true;};
-  },[]);
+  },[accountEpoch]);
+
+  useEffect(()=>client.subscribeAccount(identity=>{
+    if(authAction.current||accountIdentity.current===identity)return;
+    accountIdentity.current=identity;
+    setProfile(null);setPreferences({});setProfileReady(false);
+    setSelected(null);setView('discover');setDiscoverMode('catalog');
+    setAccountEpoch(n=>n+1);
+  }),[]);
 
   useEffect(()=>{
     if (!catalog) return;
@@ -138,7 +156,7 @@ export default function App() {
   },[catalog,source,view,discoverMode,filters,page,semanticQuery,profileRevision,personalMode]);
 
   function navigate(next:View) {
-    if((next==='library'||next==='personal'||next==='watched'||next==='friends')&&!profile){setAuthOpen(true);return;}
+    if((next==='library'||next==='personal'||next==='watched'||next==='friends')&&!profile){pendingView.current=next;pendingMovie.current=null;setAuthOpen(true);return;}
     if(next==='discover') setDiscoverMode('catalog');
     setPage(1);setView(next);
   }
@@ -150,6 +168,7 @@ export default function App() {
   function resetDiscovery(){discoveryState.current=null;setDiscoveryLog([]);setSemanticDraft('');setSuggestion(null);setPage(1);setDiscoverMode('catalog');setView('discover');}
   function useSuggestion(){if(!suggestion)return;const {q,target}=suggestion;setSuggestion(null);if(target==='title'){setDraft(d=>({...d,q}));setFilters(f=>({...f,q}));setPage(1);setDiscoverMode('catalog');setView('discover');}else{setSemanticDraft('');setSemanticQuery(({run})=>({q,run:run+1,mode:searchMode}));setDiscoverMode('semantic');setView('discover');}}
   async function save(id:number,pref:Preference){
+    if(!profile)throw new Error('Sign in to save your rating or library.');
     await client.save(id,pref);
     setPreferences(current=>{
       const next={...current};
@@ -157,33 +176,37 @@ export default function App() {
       return next;
     });setRevision(x=>x+1);
   }
-  async function auth(e:FormEvent<HTMLFormElement>){
-    e.preventDefault();setAuthBusy(true);setAuthError('');
-    const form=e.currentTarget; const data=new FormData(form);
-    const submitter=(e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null;
+  async function auth(mode:'login'|'register',data:FormData,form:HTMLFormElement){
+    authAction.current=true;setAuthBusy(true);setAuthError('');setAuthNotice('');
     try {
-      const p=await client.auth(submitter?.value==='register'?'register':'login',String(data.get('username')),String(data.get('password')));
+      const p=await client.auth(mode,String(data.get('username')??''),String(data.get('password')??''),String(data.get('email')??''));
+      if(!p){form.reset();setAuthNotice('Check your email to confirm your account, then return to Cinemind and sign in.');return;}
       const items=await client.library();setPreferences(Object.fromEntries(items.map(({movie,rating,watchlisted,seen})=>[movie.id,{rating,watchlisted,seen:seen??false}])));
-      setProfile(p);setRevision(x=>x+1);form.reset();setAuthOpen(false);
-    }catch(e){setAuthError(errorMessage(e));}finally{setAuthBusy(false);}
+      accountIdentity.current=p.id??null;setProfile(p);setRevision(x=>x+1);form.reset();setAuthOpen(false);
+      if(pendingView.current){setPage(1);setView(pendingView.current);pendingView.current=null;}
+      if(pendingMovie.current!==null){setSelected(pendingMovie.current);pendingMovie.current=null;}
+    }catch(e){setAuthError(errorMessage(e));}finally{authAction.current=false;setAuthBusy(false);}
   }
   async function signOut(){
-    try{await client.signOut();setProfile(null);setPreferences({});setDiscoverMode('catalog');setView('discover');setPage(1);setAuthOpen(false);}
-    catch(e){setAuthError(errorMessage(e));}
+    authAction.current=true;setAuthBusy(true);
+    try{await client.signOut();accountIdentity.current=null;setProfile(null);setPreferences({});setDiscoverMode('catalog');setView('discover');setPage(1);setSelected(null);setAuthOpen(false);setAuthNotice('');}
+    catch(e){setAuthError(errorMessage(e));}finally{authAction.current=false;setAuthBusy(false);}
   }
+  function requireMovieAuth(id:number){pendingMovie.current=id;pendingView.current=null;setSelected(null);setAuthOpen(true);window.scrollTo({top:0,behavior:'auto'});}
+  function closeAccount(){setAuthOpen(false);pendingMovie.current=null;pendingView.current=null;setAuthNotice('');setAuthError('');}
   const catalogLabel=source==='tmdb'?'TMDB catalog':'Fictional demo';
 
   return <>
     <header className="topbar"><button className="wordmark" onClick={()=>navigate('discover')} aria-label="Cinemind home">cine<span>mind</span><b>.</b></button>
       <nav aria-label="Main navigation"><button className={view==='discover'?'active':''} onClick={()=>navigate('discover')}>Discover</button><button className={view==='personal'?'active':''} onClick={()=>navigate('personal')}>For you</button><button className={view==='library'?'active':''} onClick={()=>navigate('library')}>My library</button><button className={view==='watched'?'active':''} onClick={()=>navigate('watched')}>Watched</button><button className={view==='friends'?'active':''} onClick={()=>navigate('friends')}>Friends</button></nav>
-      <div className="header-actions">{catalog&&<label className="source-select"><span className="sr-only">Catalog source</span><select value={source} onChange={e=>changeSource(e.target.value as Source)} disabled={isStatic}><option value="tmdb" disabled={isDemo}>TMDB · {catalog.counts.tmdb}</option>{!isCatalog&&<option value="demo">Demo · {catalog.counts.demo}</option>}</select></label>}<button className="account-button" onClick={()=>setAuthOpen(a=>!a)} aria-expanded={authOpen} disabled={!profileReady}>{profile?profile.username:'Sign in'}</button></div></header>
-    {authOpen&&<section className="account-panel" aria-label="Account"><h2>{profile?`Your profile`:'Sign in to Cinemind'}</h2>{profile?<><p>{isStatic?'Your preferences stay in this browser. No account is created.':`Signed in as ${profile.username}`}</p>{!isStatic&&<button className="secondary" onClick={signOut}>Sign out</button>}</>:<form onSubmit={auth}><label>Username<input name="username" autoComplete="username" minLength={3} maxLength={32} required/></label><label>Password<input name="password" type="password" autoComplete="current-password" maxLength={128} required/></label><small>New passwords must be at least 12 characters.</small><div className="button-row"><button className="primary" type="submit" value="login" disabled={authBusy}>Sign in</button><button className="secondary" type="submit" value="register" disabled={authBusy}>Create account</button></div></form>}{authError&&<p className="error" role="alert">{authError}</p>}</section>}
+      <div className="header-actions">{catalog&&<label className="source-select"><span className="sr-only">Catalog source</span><select value={source} onChange={e=>changeSource(e.target.value as Source)} disabled={isStatic}><option value="tmdb" disabled={isDemo}>TMDB · {catalog.counts.tmdb}</option>{!isCatalog&&<option value="demo">Demo · {catalog.counts.demo}</option>}</select></label>}<button className="account-button" onClick={()=>authOpen?closeAccount():setAuthOpen(true)} aria-expanded={authOpen} disabled={!profileReady}>{profile?profile.username:'Sign in'}</button></div></header>
+    {authOpen&&<AccountPanel profile={profile} configured={accountsConfigured} busy={authBusy} error={authError} notice={authNotice} onAuth={auth} onClose={closeAccount} onSignOut={signOut}/> }
     <main>
       {catalogError&&<div className="notice" role="alert">Catalog connection failed: {catalogError}. <button className="text-button" onClick={()=>setCatalogAttempt(n=>n+1)}>Retry</button></div>}
       {!catalog&&!catalogError&&<p className="notice" role="status">Connecting to the catalog…</p>}
       {catalog&&source==='demo'&&<div className="notice">Fictional demo catalog. No real TMDB movies are displayed. {!isDemo&&<button className="text-button" onClick={()=>changeSource('tmdb')}>Switch to real movies</button>}</div>}
       {catalog&&source==='tmdb'&&catalog.counts.tmdb===0&&<div className="notice">No TMDB movies imported. Add your API Read Access Token to the private server configuration, import movies, then <button className="text-button" onClick={()=>setCatalogAttempt(n=>n+1)}>refresh catalog</button>. No fake titles are substituted here.</div>}
-      {isCatalog&&catalog?.updated_at&&<div className="notice">Real TMDB movies · Catalog refreshed {new Date(catalog.updated_at).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"})}. Your ratings and watchlist stay in this browser.</div>}
+      {isCatalog&&catalog?.updated_at&&<div className="notice">Real TMDB movies · Catalog refreshed {new Date(catalog.updated_at).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"})}. Browse without an account. Sign in to save ratings and connect with friends.</div>}
       {view==='discover'&&<HeroCarousel key={source+':'+heroMovies.map(movie=>movie.id).join(',')} movies={heroMovies} source={source} modalOpen={selected!==null} onOpen={setSelected}/>} 
       {(isStatic||(source==='tmdb'&&catalog?.snapshot_available))&&catalog&&view==='discover'&&discoverMode==='catalog'&&<GroupNight onOpen={setSelected}/>}
       {view==='discover'&&<section className="discover-tools" aria-label="Search Cinemind"><form className="meaning-form" onSubmit={semanticSearch}><label htmlFor="meaning-query"><span className="sparkle" aria-hidden="true">✦</span> Search by keyword or meaning</label><div className="meaning-row"><input id="meaning-query" maxLength={500} required placeholder="A mind-bending film about a message from the future" value={semanticDraft} onChange={e=>setSemanticDraft(e.target.value)}/><button className="primary" type="submit" disabled={!catalog}>AI search</button></div><div className="search-options"><label htmlFor="search-mode">Retrieval method <select id="search-mode" value={searchMode} onChange={e=>setSearchMode(e.target.value as SearchMode)}><option value="hybrid">Hybrid AI search</option><option value="lexical">Keywords only (offline)</option></select></label><small>Try “space adventure after 2010, rating &gt;= 7, no horror”. Hybrid prepares a local model in the background; keyword results appear if it is not ready.</small></div>{discoveryLog.length>0&&<div className="discovery-history" aria-label="Discovery conversation" aria-live="polite">{discoveryLog.map((turn,i)=><div className="discovery-turn" key={i}><strong>{turn.request}</strong><p>{turn.answer}</p></div>)}<div className="discovery-actions"><small>Follow up with “more”, “why first”, “more like [title]”, or “after 2015”.</small><button className="text-button" type="button" onClick={resetDiscovery}>Start over</button></div></div>}</form>
@@ -191,6 +214,6 @@ export default function App() {
       {view==='friends'?<SocialPanel onOpen={setSelected}/>:<section className="results" aria-labelledby="results-title"><div className="section-heading"><div><p className="catalog-caption">{catalogLabel}</p><h2 id="results-title">{view==='discover'&&discoverMode==='semantic'?'Search results':viewTitles[view]}</h2></div><span className="muted">{total} {total===1?'movie':'movies'}</span></div>{view==="personal"&&(catalog?.matrix_available||catalog?.hybrid_available)&&<div className="personal-model"><label>Recommendation method <select value={!catalog?.hybrid_available&&personalMode==="hybrid"?"content":personalMode} onChange={e=>setPersonalMode(e.target.value as typeof personalMode)}>{catalog?.hybrid_available&&<option value="hybrid">Hybrid recommendations</option>}{catalog?.learned_available&&<option value="learned">Learning to rank (experimental)</option>}<option value="content">Content taste</option>{catalog?.matrix_available&&<option value="matrix">Learned audience taste</option>}</select></label>{(personalMode==="matrix"||(personalMode==="learned"&&catalog?.learned_available)||(personalMode==="hybrid"&&catalog?.hybrid_available))&&<a href="./movielens-license.txt" target="_blank" rel="noreferrer">MovieLens dataset license and attribution</a>}</div>}<p className="status" role="status">{status}</p>{suggestion&&<p className="spelling-suggestion">Did you mean? <button className="text-button" onClick={useSuggestion}>{suggestion.q}</button></p>}<div className="movie-grid" aria-busy={busy}>{results.map(item=><MovieCard key={item.movie.id} item={item} onOpen={setSelected}/>)}</div>{view==='discover'&&discoverMode==='catalog'&&totalPages>1&&<nav className="pagination" aria-label="Movie pages"><button className="secondary" onClick={()=>setPage(p=>p-1)} disabled={page<=1}>Previous</button><span>{page} / {totalPages}</span><button className="secondary" onClick={()=>setPage(p=>p+1)} disabled={page>=totalPages}>Next</button></nav>}</section>}
     </main>
     <footer><strong>cinemind.</strong><span>{isDemo?'Offline fictional preview.':'This product uses the TMDB API but is not endorsed or certified by TMDB.'}</span><a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">{!isDemo&&<img width="82" height="26" style={{objectFit:"contain",verticalAlign:"middle",marginRight:8}} src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" alt="TMDB"/>}The Movie Database ↗</a></footer>
-    {selected!==null&&<MovieDialog key={selected} id={selected} profile={profile} preference={preferences[selected]??emptyPreference} onSave={save} onOpen={setSelected} onClose={()=>setSelected(null)}/>}
+    {selected!==null&&<MovieDialog key={selected} id={selected} profile={profile} preference={preferences[selected]??emptyPreference} onSave={save} onOpen={setSelected} onClose={()=>setSelected(null)} onRequireAuth={requireMovieAuth}/>}
   </>;
 }

@@ -116,3 +116,7 @@ Dedicated semantic model worker with bounded fallback and cancellation; half-sta
 The featured carousel selects up to six distinct popular catalog movies, prioritizing backdrop availability. It starts on a random film, rotates every 6.5 seconds, and supports direct selection, previous/next, and play/pause. Rotation pauses during interaction, while a movie dialog is open, or while the tab is hidden; reduced-motion preferences disable autoplay by default. React clears the timer and event listeners on unmount.
 
 Discover owns both catalog filtering and semantic search as internal modes. AI search no longer occupies a separate navigation destination; search results stay within Discover, and unrelated account pages no longer render search controls. Browser checks cover automatic rotation, manual control, movie dialog navigation, and the Discover search flow.
+
+## Phase 32 — Supabase authentication and shared PostgreSQL film diary
+
+Guest-first browsing with verified email/password accounts, durable half-star ratings, watched tracking, watchlists, private recommendations and consent-based friends. PostgreSQL enforces account ownership and friendship authorization through role-restricted RPCs over a private RLS schema; community ratings expose only aggregates. The TMDB catalog stays on GitHub Pages. The public project connection and verified email delivery must be provisioned before live account creation. [Architecture, setup and tests](docs/phase-32-supabase.md).

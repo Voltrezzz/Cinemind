@@ -40,6 +40,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_feed.py' -v
           python -m unittest discover -s tests -p 'test_migrations.py' -v
+          python -m unittest discover -s tests -p 'test_supabase_accounts.py' -v
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -178,7 +179,9 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           TMDB_ACCESS_TOKEN: ${{ secrets.TMDB_ACCESS_TOKEN }}
-        run: python -m scripts.release_guard --release frontend/dist-catalog --checkpoint build/tmdb-ingest/public.sqlite3
+        run: |
+          python -m scripts.supabase_config --release frontend/dist-catalog
+          python -m scripts.release_guard --release frontend/dist-catalog --checkpoint build/tmdb-ingest/public.sqlite3
       - name: Prepare real TMDB catalog artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3

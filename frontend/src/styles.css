@@ -53,3 +53,8 @@ main{max-width:1640px;margin:auto;padding:0 max(4vw,20px) 60px}.notice{display:f
 @media(max-width:600px){.hero-carousel{min-height:395px}.hero-backdrop{background-position:70% center}.hero-carousel.has-slides .hero-content{width:100%;padding-bottom:84px}.hero-controls{left:15px;right:15px;bottom:14px;gap:8px;flex-wrap:wrap}.hero-indicators,.hero-transport{gap:3px}.hero-indicators button{width:22px}.hero-indicators button span{width:12px}.hero-indicators button.current span{width:20px}.hero-transport button{width:34px;height:34px;font-size:19px}.hero-count{margin-right:2px}}
 @media(max-width:350px){.hero-carousel.has-slides .hero-content{padding-bottom:116px}}
 @media(prefers-reduced-motion:reduce){.hero-backdrop{animation:none}}
+.account-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.account-heading h2{margin-bottom:12px}
+.guest-rating{display:flex;align-items:flex-start;flex-direction:column;gap:12px}
+.account-panel form>.primary{width:100%}
+.account-panel form>.text-button{align-self:center;text-align:center}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { client, isStatic } from './client';
+import { client, isDemo } from './client';
 import { Poster } from './components';
 import type { FriendAction, SocialData } from './types';
 
@@ -9,13 +9,13 @@ export function SocialPanel({onOpen}:{onOpen:(id:number)=>void}) {
   const [busy,setBusy]=useState(false);
   const [feedback,setFeedback]=useState('');
   async function refresh(){setData(await client.social());}
-  useEffect(()=>{if(!isStatic)refresh().catch(e=>setFeedback(String(e.message??e)));},[]);
+  useEffect(()=>{if(!isDemo)refresh().catch(e=>setFeedback(String(e.message??e)));},[]);
   async function action(name:string,kind:FriendAction){
     setBusy(true);setFeedback('');
     try{await client.friend(name,kind);await refresh();setFeedback(kind==='request'?'Friend request sent.':kind==='accept'?'Friend request accepted.':'Connection removed.');if(kind==='request')setUsername('');}
     catch(e){setFeedback(e instanceof Error?e.message:'Could not update friends.');}finally{setBusy(false);}
   }
-  if(isStatic)return <section className="results social-panel"><h2>Friends</h2><p className="notice">Friend connections and shared viewing history require Cinemind's hosted account server. This GitHub Pages edition saves your ratings and watched films privately in this browser.</p></section>;
+  if(isDemo)return <section className="results social-panel"><h2>Friends</h2><p className="notice">The fictional offline demo does not support shared accounts or friends.</p></section>;
   return <section className="results social-panel" aria-label="Friends">
     <div className="section-heading"><h2>Friends</h2><button className="secondary" onClick={()=>refresh().catch(e=>setFeedback(String(e.message??e)))} disabled={busy}>Refresh</button></div>
     <p className="muted">Accepted friends can see your watched films and ratings. Your watchlist stays private. Remove a connection to stop sharing.</p>

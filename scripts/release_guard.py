@@ -7,8 +7,9 @@ import re
 import sqlite3
 
 from cinemind.provenance import verify_manifest
+from scripts.supabase_config import validate_config
 
-ROOT_FILES={"index.html","catalog.json","movielens-license.txt","release-manifest.json",".nojekyll"}
+ROOT_FILES={"index.html","catalog.json","movielens-license.txt","release-manifest.json",".nojekyll","supabase-config.json"}
 TABLES={"movies","movie_genres","catalog_revision","ingestion_state","ingestion_members","movie_details_v1","schema_migrations"}
 CATALOG_FIELDS={"source","method","updated_at","movies","vectors","ingestion","enrichment","collaborative","matrix","hybrid","learning_to_rank"}
 PRIVATE_KEYS={"password","password_hash","tmdb_access_token","access_token","refresh_token","session_token","token_hash","profile_id","user_id","userid","cookie","authorization"}
@@ -34,6 +35,7 @@ def verify_artifacts(root, secret=""):
         if path.stat().st_size>50*1024*1024:raise ValueError("Release file exceeds size bound")
         raw=path.read_bytes()
         if secret and secret in raw:raise ValueError("Credential detected in release; content withheld")
+        if relative=="supabase-config.json":validate_config(json.loads(raw))
         seen.add(relative);total+=len(raw)
     if not {"index.html","catalog.json","movielens-license.txt","release-manifest.json"}<=seen or not any(p.endswith('.js') for p in seen):raise ValueError("Incomplete release artifact")
     raw=(root/"catalog.json").read_bytes();catalog=json.loads(raw)

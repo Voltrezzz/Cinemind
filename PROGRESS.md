@@ -251,3 +251,11 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Replace the fixed movie banner with a catalog-backed slideshow and accessible manual controls.
 - [x] Consolidate semantic search within Discover; keep account and recommendation pages focused on their own content.
 - [x] Extend fixture and real-catalog Chromium smoke coverage.
+
+## Phase 32 — Real Supabase accounts on Pages
+
+- [x] SDK adapter, email/password login and signup, guest rating gate, session-aware cloud preferences, friend activity and suggestions.
+- [x] PostgreSQL migration with normalized tables, RLS, restricted RPC authorization and half-star aggregates.
+- [x] Public configuration publishing guard and PostgreSQL/SDK browser test coverage.
+- [ ] Provision a dedicated free Supabase project, run migration, configure verified email delivery and add public project configuration.
+- [ ] Verify live signups, ratings and friend interactions against the provisioned service.

@@ -21,7 +21,7 @@ export interface Filters { q: string; genre: string; year: string; min_rating: s
 export interface CatalogPage { items: Movie[]; total: number; page: number; total_pages: number }
 export interface Preference { rating: number | null; watchlisted: boolean; seen?:boolean }
 export type Preferences = Record<number, Preference>;
-export interface Profile { username: string }
+export interface Profile { username: string; id?: string }
 export interface CommunityRatings { count:number; mean:number|null; distribution:{rating:number;count:number}[] }
 export type FriendAction = 'request'|'accept'|'remove';
 export interface Friend { username:string; status:'accepted'|'incoming'|'outgoing' }

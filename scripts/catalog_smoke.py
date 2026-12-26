@@ -93,7 +93,7 @@ def main(url):
         page.on("request", lambda req: api_calls.append(req.url) if "api.themoviedb.org" in req.url or "/api/" in req.url else None)
         page.goto(url)
         expect(page.get_by_text("Real TMDB movies", exact=False)).to_have_count(0)
-        expect(page.get_by_role("heading",name="Find your next film")).to_be_visible()
+        expect(page.get_by_role("heading",name="Filter movies",exact=True)).to_be_visible()
         expect(page.locator(".movie-card")).to_have_count(24)
         navigation = page.get_by_role("navigation", name="Main navigation")
         expect(navigation.get_by_role("button", name="AI search", exact=True)).to_have_count(0)

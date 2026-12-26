@@ -24,6 +24,13 @@ Pages builds are not silently uploaded, merged or attributed to a new account.
 
 ## Provisioning checklist (dedicated project)
 
+Deployment status (2026-12-26): the dedicated Cinemind Free project in Mumbai
+has been provisioned and the account migration applied successfully. The Pages
+site URL and redirect are configured, email confirmation is enabled, and only
+the public project URL and publishable key are checked into this repository.
+Custom SMTP and real two-account end-to-end verification are still pending;
+the built-in email service is not suitable for public signup.
+
 1. Create a free project at [Supabase](https://supabase.com/dashboard). Do not
    enable paid resources. Use a unique strong database password and save it
    securely; it is never needed in the frontend.
@@ -77,3 +84,10 @@ mock provider endpoints to exercise the UI; these tests do not provision or
 verify an actual hosted Supabase project. A public deployment with no provider
 configuration deliberately permits read-only catalog access; it cannot create
 accounts until a real project is connected.
+
+The live database checks returned four private tables, all with RLS enabled;
+neither anonymous nor authenticated browser roles have direct private-schema
+access. Anonymous users may execute the community aggregate, but not the
+preference-writing RPC; authenticated users may execute that RPC. The initial
+community count for TMDB film 157336 is zero. This verifies live schema and
+grants, not email delivery or an authenticated friend workflow.

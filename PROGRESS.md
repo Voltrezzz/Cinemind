@@ -257,5 +257,7 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] SDK adapter, email/password login and signup, guest rating gate, session-aware cloud preferences, friend activity and suggestions.
 - [x] PostgreSQL migration with normalized tables, RLS, restricted RPC authorization and half-star aggregates.
 - [x] Public configuration publishing guard and PostgreSQL/SDK browser test coverage.
-- [ ] Provision a dedicated free Supabase project, run migration, configure verified email delivery and add public project configuration.
+- [x] Provision dedicated free Supabase project in Mumbai, run migration, configure Pages redirect and email confirmation, and connect the public project configuration.
+- [x] Live PostgreSQL verification: four private tables, RLS enabled on all, no direct private schema access for anonymous or authenticated browser roles, public aggregate allowed, anonymous preference writes denied, authenticated preference RPC granted, initial community rating count zero.
+- [ ] Configure custom SMTP for public verified email deliveries (built-in SMTP is restricted to project team addresses).
 - [ ] Verify live signups, ratings and friend interactions against the provisioned service.

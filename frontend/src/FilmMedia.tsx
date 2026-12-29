@@ -112,5 +112,5 @@ export function useTrailer(movie?:Movie,blocked=false){
     </button>
     <a href={'https://www.youtube.com/watch?v='+video} target="_blank" rel="noreferrer">View on YouTube ↗</a>
   </div>;
-  return {show,manual:show&&manual,controls,player:show&&video&&movie?<PlayerFrame key={id} video={video} title={movie.title} onFail={fail}/>:null};
+  return {show,manual:show&&manual,controls,player:show&&video&&movie?<PlayerFrame key={'trailer-'+id} video={video} title={movie.title} onFail={fail}/>:null};
 }

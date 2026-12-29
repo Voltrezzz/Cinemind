@@ -31,6 +31,9 @@
 .filter-heading h2{display:flex;align-items:center;gap:10px}
 .filter-heading h2:before{content:"";width:4px;height:19px;border-radius:4px;background:#ff354b}
 .filter-deck .filter-field{color:#c2c4ce;font-size:12px;text-transform:none;letter-spacing:0;min-width:0}
+.search-symbol{border-color:#aeb1c1}
+.search-symbol:after{background:#aeb1c1}
+.active-filters span{background:#331c24;color:#ffe0e4;border-color:#78303f}
 .filter-field select:hover,.filter-field input:hover{border-color:#818490}
 .discover-tools select:focus,.filter-field input:focus,.account-panel input:focus,.meaning-row:focus-within{border-color:#ff5265;box-shadow:0 0 0 3px #ff37521f;outline:none}
 .pause-icon{display:block;width:14px;height:16px;box-sizing:border-box;border-inline:5px solid currentColor}

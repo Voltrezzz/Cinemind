@@ -98,10 +98,13 @@ def main(url):
         hero = media.locator(".hero-carousel")
         expect(hero.locator(".hero-indicators button")).to_have_count(6)
         hero.get_by_role("button",name="Pause slideshow").click()
+        hero.get_by_role("button",name="Next featured movie").click()
+        expect(hero.locator("h1")).to_have_count(1)
         for dot in hero.locator(".hero-indicators button").all():
             dot.click()
             if hero.locator(".trailer-player").count():
                 break
+        expect(hero.locator(".trailer-actions")).to_have_count(1)
         expect(hero.locator(".trailer-player")).to_be_visible()
         media.wait_for_function("steps.includes('play')")
         assert media.evaluate("steps.slice(0,2)") == ["mute","play"]
@@ -302,6 +305,7 @@ def main(url):
         page.get_by_role("button",name="Send request").click()
         expect(page.get_by_text("Pending acceptance")).to_be_visible()
         bob=browser.new_page(viewport={"width":1280,"height":900})
+        bob.add_init_script("localStorage.setItem('cinemind-trailer-mode','still')")
         provider.attach(bob.context)
         bob.goto(url)
         login(bob,"bob")

@@ -54,7 +54,7 @@ function api(){
   return loading;
 }
 
-function PlayerFrame({video,title,onFail}:{video:string;title:string;onFail:()=>void}){
+function PlayerFrame({video,title,onFail,intro}:{video:string;title:string;onFail:()=>void;intro:boolean}){
   const box=useRef<HTMLDivElement>(null);
   const [visible,setVisible]=useState(false);
   useEffect(()=>{
@@ -72,7 +72,9 @@ function PlayerFrame({video,title,onFail}:{video:string;title:string;onFail:()=>
     let closed=false,player:Player|undefined;
     const fail=()=>{if(!closed)onFail();};
     const timer=window.setTimeout(fail,14000);
-    api().then(yt=>{
+    // Keep the cover art visible briefly before an automatic featured preview.
+    // Manual playback and film details do not wait for the intro.
+    const start=()=>api().then(yt=>{
       if(closed)return;
       const mount=document.createElement('div');host.replaceChildren(mount);
       player=new yt.Player(mount,{videoId:video,host:'https://www.youtube-nocookie.com',width:'100%',height:'100%',
@@ -83,8 +85,9 @@ function PlayerFrame({video,title,onFail}:{video:string;title:string;onFail:()=>
           onAutoplayBlocked:()=>clearTimeout(timer),onError:fail,
         }});
     }).catch(fail);
-    return ()=>{closed=true;clearTimeout(timer);player?.destroy();host.replaceChildren();};
-  },[visible,video,onFail]);
+    const introTimer=window.setTimeout(start,intro?1800:0);
+    return ()=>{closed=true;clearTimeout(introTimer);clearTimeout(timer);player?.destroy();host.replaceChildren();};
+  },[visible,video,onFail,intro]);
   return <div ref={box} className="trailer-player" aria-label={title+' trailer'}/>;
 }
 
@@ -94,7 +97,7 @@ const events=new EventTarget();
 function subscribe(fn:()=>void){events.addEventListener('change',fn);return ()=>events.removeEventListener('change',fn);}
 function setStill(value:boolean){still=value;remember(preferenceKey,value?'still':'auto');events.dispatchEvent(new Event('change'));}
 
-export function useTrailer(movie?:Movie,blocked=false){
+export function useTrailer(movie?:Movie,blocked=false,featured=false){
   const imageOnly=useSyncExternalStore(subscribe,()=>still);
   const fast=useSyncExternalStore(monitor,fastConnection);
   const [requested,setRequested]=useState<number>();
@@ -112,5 +115,5 @@ export function useTrailer(movie?:Movie,blocked=false){
     </button>
     <a href={'https://www.youtube.com/watch?v='+video} target="_blank" rel="noreferrer">View on YouTube ↗</a>
   </div>;
-  return {show,manual:show&&manual,controls,player:show&&video&&movie?<PlayerFrame key={'trailer-'+id} video={video} title={movie.title} onFail={fail}/>:null};
+  return {show,manual:show&&manual,controls,player:show&&video&&movie?<PlayerFrame key={'trailer-'+id} video={video} title={movie.title} onFail={fail} intro={featured&&!manual}/>:null};
 }

@@ -108,8 +108,23 @@ def main(url):
         expect(hero.locator(".trailer-player")).to_be_visible()
         media.wait_for_function("steps.includes('play')")
         assert media.evaluate("steps.slice(0,2)") == ["mute","play"]
+        # The preview occupies the entire artwork area, and neither the
+        # caption nor the transport may obscure the native player.
+        for width, height in [(1440, 1000), (910, 880), (390, 844)]:
+            media.set_viewport_size({"width":width,"height":height})
+            cover = hero.locator(".hero-cover").bounding_box()
+            player = hero.locator(".trailer-player").bounding_box()
+            bounds = hero.bounding_box()
+            assert abs(player["width"] - bounds["width"]) <= 3, (width, player, bounds)
+            assert all(abs(player[k] - cover[k]) <= 1 for k in cover), (width, player, cover)
+            for selector in ("h1", ".hero-commands", ".hero-controls"):
+                rect = hero.locator(selector).bounding_box()
+                assert rect["y"] >= player["y"] + player["height"] - 1, (width, selector, rect)
+                assert rect["x"] + rect["width"] <= bounds["x"] + bounds["width"] + 1
+        media.set_viewport_size({"width":1440,"height":1000})
         hero.get_by_role("button",name="Static image").click()
         expect(hero.locator(".trailer-player")).to_have_count(0)
+        expect(hero.locator(".hero-overview")).to_be_visible()
         hero.get_by_role("button",name="Explore film").click()
         film = media.get_by_role("dialog")
         expect(film.locator(".trailer-player")).to_have_count(0)

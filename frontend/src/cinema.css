@@ -38,10 +38,6 @@
 .discover-tools select:focus,.filter-field input:focus,.account-panel input:focus,.meaning-row:focus-within{border-color:#ff5265;box-shadow:0 0 0 3px #ff37521f;outline:none}
 .pause-icon{display:block;width:14px;height:16px;box-sizing:border-box;border-inline:5px solid currentColor}
 .play-icon,.mode-play{display:inline-block;border-left:12px solid currentColor;border-block:8px solid transparent;margin-left:3px}
-.hero-carousel.with-trailer{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:28px;padding:36px 36px 86px}
-.hero-carousel.with-trailer .hero-content{max-width:none;padding:0}
-.hero-carousel.with-trailer h1{font-size:clamp(32px,3.6vw,58px);overflow-wrap:anywhere}
-.with-trailer .hero-backdrop{opacity:.48}
 .trailer-player{position:relative;width:100%;aspect-ratio:16/9;min-height:200px;background:#060608;border-radius:12px;overflow:hidden;box-shadow:0 16px 40px #0005}
 .trailer-player iframe{position:absolute;inset:0;width:100%;height:100%;border:none}
 .trailer-actions,.trailer-actions button,.trailer-actions a{display:flex;align-items:center;gap:9px}
@@ -73,11 +69,6 @@
 .taste-pick strong,.taste-pick small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .taste-pick strong{font-size:14px;margin:10px 0 5px}
 .taste-pick small{color:#b5b6c2;font-size:12px}
-@media(max-width:900px){
- .hero-carousel.with-trailer{grid-template-columns:minmax(0,1fr);gap:18px;padding:16px 16px 92px}
- .with-trailer .trailer-player{grid-row:1}
- .hero-carousel.with-trailer .hero-content{background:none}
-}
 @media(max-width:650px){
  .meaning-form{gap:14px}
  .meaning-row{flex-wrap:wrap;padding:8px;gap:6px}
@@ -90,6 +81,56 @@
  .detail-player{padding:58px 8px 0}
  .watch-options{padding:12px}
  .offer-group{grid-template-columns:1fr;gap:8px}
- .hero-carousel.with-trailer{padding-bottom:115px}
  .taste-row{grid-auto-columns:38%;gap:12px}
+}
+
+/* Artwork and the trailer share one full-width cover. Keep all copy and
+   controls outside the YouTube viewport whenever the player is mounted. */
+.hero-cover{position:absolute;inset:0;display:grid;align-items:center;isolation:isolate}
+.hero-carousel.with-trailer{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  min-height:0;background:#17181e;border-radius:0 0 18px 18px
+}
+.with-trailer .hero-cover{
+  position:relative;grid-column:1/-1;width:100%;aspect-ratio:16/9;
+  min-height:200px;max-height:70svh;background:#08090d
+}
+.with-trailer .hero-backdrop{background-position:center center}
+.hero-cover .trailer-player{
+  position:absolute;inset:0;height:100%;aspect-ratio:auto;
+  background:transparent;border-radius:0;box-shadow:none;overflow:visible
+}
+.hero-carousel.with-trailer .hero-content{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:18px 22px;max-width:none;min-width:0;background:none
+}
+.with-trailer .hero-caption{min-width:0}
+.with-trailer h1{font-size:clamp(21px,2vw,32px);line-height:1.15;letter-spacing:-.035em;margin:0;text-wrap:initial}
+.with-trailer .hero-meta{font-size:13px;color:#bbbcc7;margin:5px 0 0}
+.with-trailer :is(.hero-label,.hero-overview,.audience-rating){display:none}
+.with-trailer .hero-commands,.with-trailer .trailer-actions{display:flex;align-items:center;gap:8px;flex:none;margin:0}
+.with-trailer .hero-commands .primary{padding:10px 14px;font-size:13px;line-height:18px;gap:6px}
+.with-trailer .hero-controls{position:static;margin-right:22px;flex-wrap:nowrap}
+.with-trailer .hero-indicators{gap:2px}
+.with-trailer .hero-indicators button{width:22px}
+.with-trailer .hero-indicators button span{width:13px}
+.with-trailer .hero-indicators button.current span{width:20px}
+@media(max-width:1180px){
+ .with-trailer .hero-controls{flex-direction:column-reverse;gap:0;margin-right:16px}
+ .with-trailer .hero-indicators button{height:24px}
+ .hero-carousel.with-trailer .hero-content{flex-wrap:wrap;gap:12px;padding:16px}
+}
+@media(max-width:850px){
+ .with-trailer .hero-controls{flex-direction:row;margin:0 16px 14px;grid-column:1/-1;gap:8px;flex-wrap:wrap}
+ .hero-carousel.with-trailer .hero-content{grid-column:1/-1}
+ .with-trailer .hero-commands{flex-wrap:wrap;max-width:100%}
+ .with-trailer .trailer-actions{display:contents}
+ .with-trailer .hero-commands :is(.primary,button,a){font-size:12px;padding:9px;gap:6px}
+}
+@media(max-width:440px){
+ .with-trailer .hero-commands{width:100%;display:grid;grid-template-columns:1fr 1fr}
+ .with-trailer .hero-commands .primary{grid-column:1/-1}
+ .with-trailer .hero-commands :is(button,a){justify-content:center}
+ .with-trailer .hero-indicators button{width:18px}
+ .with-trailer .hero-indicators button.current span{width:17px}
 }

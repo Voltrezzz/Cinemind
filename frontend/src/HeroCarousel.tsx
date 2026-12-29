@@ -23,7 +23,7 @@ export function HeroCarousel({ movies, source, modalOpen, onOpen }: {
   const count = movies.length;
   const activeIndex = count ? index % count : 0;
   const movie = movies[activeIndex];
-  const trailer = useTrailer(movie,modalOpen);
+  const trailer = useTrailer(movie,modalOpen,true);
   useEffect(() => { if (trailer.manual) setPlaying(false); }, [trailer.manual]);
   const rotating = playing && !hovered && !focused && !hidden && !modalOpen && count > 1;
 
@@ -49,18 +49,24 @@ export function HeroCarousel({ movies, source, modalOpen, onOpen }: {
   return <section className={`hero hero-carousel${trailer.show?' with-trailer':''}${count > 1 ? ' has-slides' : ''}`} aria-label="Featured movies" aria-roledescription="carousel"
     onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
     onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setFocused(false); }}>
-    {movie.backdrop_url && <div className="hero-backdrop" key={`backdrop-${movie.id}`} aria-hidden="true" style={{backgroundImage:`linear-gradient(90deg,#101116f7 0%,#101116b0 45%,#10111612 100%),linear-gradient(0deg,#101116 0%,transparent 40%),url("${movie.backdrop_url}")`}}/>}
-    <div className="hero-content" key={movie.id} aria-live={rotating ? 'off' : 'polite'} aria-atomic="true">
-      <div className="hero-label">{source === 'demo' ? 'Featured demo' : 'Featured movie'}</div>
-      <h1>{movie.title}</h1>
-      <div className="hero-meta">{[movie.release_year, ...movie.genres].filter(Boolean).join(' · ')}</div>
-      <AudienceRating movie={movie}/>
-      <p className="hero-overview">{movie.overview || 'Explore the movie and discover related films.'}</p>
-      <button className="primary" onClick={() => onOpen(movie.id)}>Explore film <span aria-hidden="true">›</span></button>
-      {trailer.controls}
+    <div className="hero-cover">
+      {movie.backdrop_url && <div className="hero-backdrop" key={`backdrop-${movie.id}`} aria-hidden="true" style={{backgroundImage:trailer.show ? `url("${movie.backdrop_url}")` : `linear-gradient(90deg,#101116f7 0%,#101116b0 45%,#10111612 100%),linear-gradient(0deg,#101116 0%,transparent 40%),url("${movie.backdrop_url}")`}}/>}
+      {trailer.player}
+      {!trailer.show && !movie.backdrop_url && <div className="hero-art" key={movie.id}><Poster movie={movie}/></div>}
     </div>
-    {trailer.player}
-    {!trailer.show && !movie.backdrop_url && <div className="hero-art" key={`poster-${movie.id}`}><Poster movie={movie}/></div>}
+    <div className="hero-content" aria-live={rotating ? 'off' : 'polite'} aria-atomic="true">
+      <div className="hero-caption">
+        <div className="hero-label">{source === 'demo' ? 'Featured demo' : 'Featured movie'}</div>
+        <h1>{movie.title}</h1>
+        <div className="hero-meta">{[movie.release_year, ...movie.genres].filter(Boolean).join(' · ')}</div>
+        <AudienceRating movie={movie}/>
+        <p className="hero-overview">{movie.overview || 'Explore the movie and discover related films.'}</p>
+      </div>
+      <div className="hero-commands">
+        <button className="primary" onClick={() => onOpen(movie.id)}>Explore film <span aria-hidden="true">›</span></button>
+        {trailer.controls}
+      </div>
+    </div>
     {count > 1 && <div className="hero-controls">
       <div className="hero-indicators" aria-label="Choose featured film">
         {movies.map((film, i) => <button key={film.id} className={i === activeIndex ? 'current' : ''} aria-label={`Show ${film.title}`} aria-current={i === activeIndex ? 'true' : undefined} onClick={() => setIndex(i)}><span/></button>)}

@@ -84,53 +84,96 @@
  .taste-row{grid-auto-columns:38%;gap:12px}
 }
 
-/* Artwork and the trailer share one full-width cover. Keep all copy and
-   controls outside the YouTube viewport whenever the player is mounted. */
-.hero-cover{position:absolute;inset:0;display:grid;align-items:center;isolation:isolate}
-.hero-carousel.with-trailer{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
-  min-height:0;background:#17181e;border-radius:0 0 18px 18px
+
+/* One stable cinematic stage. The title and synopsis appear on the artwork;
+   the native YouTube viewport occupies the same space during previews.
+   The action dock is separate so neither mode obstructs playback. */
+.hero.hero-carousel{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+  align-items:center;column-gap:18px;min-height:0;
+  background:#15161d;border:1px solid #ffffff18;border-radius:18px;
+  box-shadow:0 22px 55px #0003
 }
-.with-trailer .hero-cover{
-  position:relative;grid-column:1/-1;width:100%;aspect-ratio:16/9;
-  min-height:200px;max-height:70svh;background:#08090d
+.hero-carousel .hero-cover{
+  position:relative;grid-column:1/-1;isolation:isolate;overflow:hidden;
+  width:100%;height:clamp(420px,40vw,610px);background:#0b0c11
 }
-.with-trailer .hero-backdrop{background-position:center center}
+.hero-carousel .hero-backdrop{background-position:center 40%}
+.hero-carousel .hero-cover .hero-content{
+  position:absolute;bottom:0;left:0;z-index:1;
+  width:min(64%,680px);max-width:none;padding:clamp(26px,3.4vw,52px);
+  padding-bottom:clamp(26px,3.4vw,52px);
+  background:none
+}
+.hero-carousel .hero-content h1{
+  font-size:clamp(42px,5.4vw,80px);line-height:1.02;
+  letter-spacing:-.052em;margin:7px 0 14px;
+  text-shadow:0 4px 24px #0006;text-wrap:balance
+}
+.hero-carousel .hero-label{
+  color:#eee9e6;text-transform:uppercase;letter-spacing:.17em;font-size:11px;font-weight:700;
+  display:flex;align-items:center;gap:8px;margin-bottom:10px
+}
+.hero-carousel .hero-label:before{content:"";height:3px;width:20px;background:#e42847;border-radius:3px}
+.hero-carousel .hero-overview{color:#e0dfe4;margin:15px 0 0;-webkit-line-clamp:3}
 .hero-cover .trailer-player{
-  position:absolute;inset:0;height:100%;aspect-ratio:auto;
+  position:absolute;inset:0;height:100%;aspect-ratio:auto;min-height:0;
   background:transparent;border-radius:0;box-shadow:none;overflow:visible
 }
-.hero-carousel.with-trailer .hero-content{
-  display:flex;align-items:center;justify-content:space-between;gap:16px;
-  padding:18px 22px;max-width:none;min-width:0;background:none
+.hero-carousel .hero-dock-title{
+  min-width:0;margin-left:20px;display:flex;align-items:baseline;gap:10px;
+  overflow:hidden;white-space:nowrap
 }
-.with-trailer .hero-caption{min-width:0}
-.with-trailer h1{font-size:clamp(21px,2vw,32px);line-height:1.15;letter-spacing:-.035em;margin:0;text-wrap:initial}
-.with-trailer .hero-meta{font-size:13px;color:#bbbcc7;margin:5px 0 0}
-.with-trailer :is(.hero-label,.hero-overview,.audience-rating){display:none}
-.with-trailer .hero-commands,.with-trailer .trailer-actions{display:flex;align-items:center;gap:8px;flex:none;margin:0}
-.with-trailer .hero-commands .primary{padding:10px 14px;font-size:13px;line-height:18px;gap:6px}
-.with-trailer .hero-controls{position:static;margin-right:22px;flex-wrap:nowrap}
-.with-trailer .hero-indicators{gap:2px}
-.with-trailer .hero-indicators button{width:22px}
-.with-trailer .hero-indicators button span{width:13px}
-.with-trailer .hero-indicators button.current span{width:20px}
-@media(max-width:1180px){
- .with-trailer .hero-controls{flex-direction:column-reverse;gap:0;margin-right:16px}
- .with-trailer .hero-indicators button{height:24px}
- .hero-carousel.with-trailer .hero-content{flex-wrap:wrap;gap:12px;padding:16px}
+.hero-dock-title h1{font-size:clamp(18px,2vw,25px);line-height:1.15;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.035em}
+.hero-dock-title span{color:#ababb8;font-size:12px;font-weight:600;flex:none}
+.hero-dock-title .hero-dock-id{font-variant-numeric:tabular-nums;letter-spacing:.065em;color:#c2c1ca}
+.hero-carousel .hero-commands{display:flex;align-items:center;gap:10px;min-width:0;padding:12px 0;}
+.hero-carousel .hero-commands .primary{background:#d82741;border-color:#d82741;font-size:13px;padding:10px 14px;gap:8px;line-height:18px}
+.hero-carousel .hero-commands .primary:hover{background:#ef3c53}
+.hero-carousel .trailer-actions{display:flex;flex-wrap:nowrap;gap:8px;margin:0}
+.hero-carousel .trailer-actions button,.hero-carousel .trailer-actions a{
+  background:#202129;border-color:#ffffff1c;font-size:12px;padding:10px 11px;white-space:nowrap
 }
-@media(max-width:850px){
- .with-trailer .hero-controls{flex-direction:row;margin:0 16px 14px;grid-column:1/-1;gap:8px;flex-wrap:wrap}
- .hero-carousel.with-trailer .hero-content{grid-column:1/-1}
- .with-trailer .hero-commands{flex-wrap:wrap;max-width:100%}
- .with-trailer .trailer-actions{display:contents}
- .with-trailer .hero-commands :is(.primary,button,a){font-size:12px;padding:9px;gap:6px}
+.hero-carousel .trailer-actions a{background:transparent;border-color:transparent;color:#c6c7d1}
+.hero-carousel .trailer-actions a:hover{color:white;border-color:#ffffff38}
+.hero-carousel .hero-controls{position:static;display:flex;flex-wrap:nowrap;margin-right:20px;gap:10px}
+.hero-carousel .hero-indicators{gap:1px}
+.hero-carousel .hero-indicators button{width:17px;height:36px}
+.hero-carousel .hero-indicators button span{width:10px}
+.hero-carousel .hero-indicators button.current span{width:16px}
+.hero-carousel .hero-transport button{width:34px;height:34px;font-size:19px;background:transparent;border-color:#ffffff26}
+.hero-carousel .hero-transport{gap:6px}
+@media(max-width:1050px){
+ .hero.hero-carousel{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 48px 58px;gap:0 12px}
+ .hero-carousel .hero-dock-title{grid-column:1;grid-row:2;margin-left:16px}
+ .hero-carousel .hero-controls{grid-column:2;grid-row:2;margin-right:16px}
+ .hero-carousel .hero-commands{grid-column:1/-1;grid-row:3;justify-content:flex-start;padding:0 16px 12px}
 }
-@media(max-width:440px){
- .with-trailer .hero-commands{width:100%;display:grid;grid-template-columns:1fr 1fr}
- .with-trailer .hero-commands .primary{grid-column:1/-1}
- .with-trailer .hero-commands :is(button,a){justify-content:center}
- .with-trailer .hero-indicators button{width:18px}
- .with-trailer .hero-indicators button.current span{width:17px}
+@media(max-width:650px){
+ .hero.hero-carousel{grid-template-rows:auto 48px 54px;border-radius:14px;column-gap:6px}
+ .hero-carousel .hero-cover{height:clamp(305px,82vw,390px)}
+ .hero-carousel .hero-backdrop{background-position:62% center}
+ .hero-carousel .hero-cover .hero-content{width:100%;padding:20px 16px 18px;background:linear-gradient(0deg,#0b0c11cc,transparent)}
+ .hero-carousel .hero-content h1{font-size:clamp(32px,9.4vw,44px);margin-bottom:9px}
+ .hero-carousel .hero-label{font-size:9px;letter-spacing:.12em}
+ .hero-carousel .hero-meta{font-size:12px;margin-bottom:10px}
+ .hero-carousel .hero-overview{font-size:12px;margin-top:9px;-webkit-line-clamp:2}
+ .hero-carousel .hero-dock-title{margin-left:12px;gap:5px}
+ .hero-dock-title h1{font-size:16px}
+ .hero-dock-title span{font-size:10px}
+ .hero-carousel .hero-controls{gap:5px;margin-right:12px}
+ .hero-carousel .hero-indicators button{width:12px}
+ .hero-carousel .hero-indicators button span{width:7px;height:3px}
+ .hero-carousel .hero-indicators button.current span{width:12px}
+ .hero-carousel .hero-transport{gap:3px}
+ .hero-carousel .hero-transport button{width:28px;height:28px;font-size:17px}
+ .hero-carousel .hero-commands{gap:5px;padding:0 10px 10px}
+ .hero-carousel .hero-commands .primary{font-size:12px;padding:9px 9px;gap:4px}
+ .hero-carousel .trailer-actions{gap:4px;min-width:0}
+ .hero-carousel .trailer-actions button,.hero-carousel .trailer-actions a{font-size:11px;padding:9px 6px;gap:5px}
+ .hero-carousel .trailer-actions a{padding-right:2px}
+}
+@media(max-width:350px){
+ .hero.hero-carousel{grid-template-rows:auto 48px 86px}
+ .hero-carousel .hero-commands{align-items:center;flex-wrap:wrap;padding-bottom:8px}
 }

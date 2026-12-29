@@ -1,5 +1,5 @@
 import { useTrailer } from './FilmMedia';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AudienceRating, Poster } from './components';
 import type { Movie, Source } from './types';
 
@@ -23,9 +23,18 @@ export function HeroCarousel({ movies, source, modalOpen, onOpen }: {
   const count = movies.length;
   const activeIndex = count ? index % count : 0;
   const movie = movies[activeIndex];
-  const trailer = useTrailer(movie,modalOpen,true);
+  const coverRef=useRef<HTMLDivElement>(null);
+  const [inView,setInView]=useState(false);
+  useEffect(()=>{
+    const cover=coverRef.current;
+    if(!cover)return;
+    const observer=new IntersectionObserver(([entry])=>setInView(entry.intersectionRatio>.5),{threshold:[0,.51]});
+    observer.observe(cover);
+    return ()=>observer.disconnect();
+  },[count>0]);
+  const trailer = useTrailer(movie,modalOpen||hidden,true,inView);
   useEffect(() => { if (trailer.manual) setPlaying(false); }, [trailer.manual]);
-  const rotating = playing && !hovered && !focused && !hidden && !modalOpen && count > 1;
+  const rotating = inView && playing && !hovered && !focused && !hidden && !modalOpen && count > 1;
 
   useEffect(() => {
     const onVisibility = () => setHidden(document.hidden);
@@ -49,30 +58,30 @@ export function HeroCarousel({ movies, source, modalOpen, onOpen }: {
   return <section className={`hero hero-carousel${trailer.show?' with-trailer':''}${count > 1 ? ' has-slides' : ''}`} aria-label="Featured movies" aria-roledescription="carousel"
     onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
     onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setFocused(false); }}>
-    <div className="hero-cover">
-      {movie.backdrop_url && <div className="hero-backdrop" key={`backdrop-${movie.id}`} aria-hidden="true" style={{backgroundImage:trailer.show ? `url("${movie.backdrop_url}")` : `linear-gradient(90deg,#101116f7 0%,#101116b0 45%,#10111612 100%),linear-gradient(0deg,#101116 0%,transparent 40%),url("${movie.backdrop_url}")`}}/>}
+    <div className="hero-cover" ref={coverRef}>
+      {movie.backdrop_url && <div className="hero-backdrop" key={`backdrop-${movie.id}`} aria-hidden="true" style={{backgroundImage:trailer.show ? `url("${movie.backdrop_url}")` : `linear-gradient(90deg,#101116ef 0%,#101116a6 32%,#10111622 70%),linear-gradient(0deg,#101116e8 0%,transparent 52%),url("${movie.backdrop_url}")`}}/>}
       {trailer.player}
       {!trailer.show && !movie.backdrop_url && <div className="hero-art" key={movie.id}><Poster movie={movie}/></div>}
-    </div>
-    <div className="hero-content" aria-live={rotating ? 'off' : 'polite'} aria-atomic="true">
-      <div className="hero-caption">
+      {!trailer.show && <div className="hero-content" key={`caption-${movie.id}`} aria-live={rotating ? 'off' : 'polite'} aria-atomic="true">
         <div className="hero-label">{source === 'demo' ? 'Featured demo' : 'Featured movie'}</div>
         <h1>{movie.title}</h1>
-        <div className="hero-meta">{[movie.release_year, ...movie.genres].filter(Boolean).join(' · ')}</div>
+        <div className="hero-meta">{[movie.release_year, ...movie.genres].filter(Boolean).join(' \u00b7 ')}</div>
         <AudienceRating movie={movie}/>
         <p className="hero-overview">{movie.overview || 'Explore the movie and discover related films.'}</p>
-      </div>
-      <div className="hero-commands">
-        <button className="primary" onClick={() => onOpen(movie.id)}>Explore film <span aria-hidden="true">›</span></button>
-        {trailer.controls}
-      </div>
+      </div>}
+    </div>
+    <div className="hero-dock-title" aria-live={rotating?'off':'polite'}>
+      {trailer.show?<><h1>{movie.title}</h1><span>{movie.release_year??''}</span></>:<span className="hero-dock-id">{activeIndex+1} / {count}</span>}
+    </div>
+    <div className="hero-commands">
+      <button className="primary" onClick={() => onOpen(movie.id)}>Explore film <span aria-hidden="true">&rarr;</span></button>
+      {trailer.controls}
     </div>
     {count > 1 && <div className="hero-controls">
       <div className="hero-indicators" aria-label="Choose featured film">
         {movies.map((film, i) => <button key={film.id} className={i === activeIndex ? 'current' : ''} aria-label={`Show ${film.title}`} aria-current={i === activeIndex ? 'true' : undefined} onClick={() => setIndex(i)}><span/></button>)}
       </div>
       <div className="hero-transport">
-        <span className="hero-count">{activeIndex + 1} / {count}</span>
         <button aria-label="Previous featured movie" onClick={() => step(-1)}>‹</button>
         <button aria-label={playing ? 'Pause slideshow' : 'Play slideshow'} onClick={() => setPlaying(value => !value)}><span aria-hidden="true" className={playing?'pause-icon':'play-icon'}/></button>
         <button aria-label="Next featured movie" onClick={() => step(1)}>›</button>

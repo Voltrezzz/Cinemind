@@ -102,16 +102,24 @@ def main(url):
         expect(hero.locator("h1")).to_have_count(1)
         for dot in hero.locator(".hero-indicators button").all():
             dot.click()
-            if hero.locator(".trailer-player").count():
+            if hero.get_by_role("button",name="Play trailer",exact=True).count():
                 break
         expect(hero.locator(".trailer-actions")).to_have_count(1)
-        expect(hero.locator(".trailer-player")).to_be_visible()
+        expect(hero.locator(".hero-overview")).to_be_visible()
+        expect(hero.locator(".trailer-player")).to_have_count(0)
+        initial_cover = hero.locator(".hero-cover").bounding_box()
+        initial_hero = hero.bounding_box()
+        expect(hero.locator(".trailer-player")).to_be_visible(timeout=10000)
+        assert abs(initial_cover["height"] - hero.locator(".hero-cover").bounding_box()["height"]) <= 1
+        assert abs(initial_hero["height"] - hero.bounding_box()["height"]) <= 1
         media.wait_for_function("steps.includes('play')")
         assert media.evaluate("steps.slice(0,2)") == ["mute","play"]
         # The preview occupies the entire artwork area, and neither the
         # caption nor the transport may obscure the native player.
         for width, height in [(1440, 1000), (910, 880), (390, 844)]:
             media.set_viewport_size({"width":width,"height":height})
+            hero.locator(".hero-cover").scroll_into_view_if_needed()
+            expect(hero.locator(".trailer-player")).to_be_visible(timeout=10000)
             cover = hero.locator(".hero-cover").bounding_box()
             player = hero.locator(".trailer-player").bounding_box()
             bounds = hero.bounding_box()
@@ -121,10 +129,13 @@ def main(url):
                 rect = hero.locator(selector).bounding_box()
                 assert rect["y"] >= player["y"] + player["height"] - 1, (width, selector, rect)
                 assert rect["x"] + rect["width"] <= bounds["x"] + bounds["width"] + 1
+            assert media.evaluate("document.documentElement.scrollWidth <= innerWidth")
         media.set_viewport_size({"width":1440,"height":1000})
         hero.get_by_role("button",name="Static image").click()
         expect(hero.locator(".trailer-player")).to_have_count(0)
         expect(hero.locator(".hero-overview")).to_be_visible()
+        assert abs(initial_cover["height"] - hero.locator(".hero-cover").bounding_box()["height"]) <= 1
+        assert abs(initial_hero["height"] - hero.bounding_box()["height"]) <= 1
         hero.get_by_role("button",name="Explore film").click()
         film = media.get_by_role("dialog")
         expect(film.locator(".trailer-player")).to_have_count(0)

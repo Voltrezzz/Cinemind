@@ -54,7 +54,7 @@ function api(){
   return loading;
 }
 
-function PlayerFrame({video,title,onFail,intro}:{video:string;title:string;onFail:()=>void;intro:boolean}){
+function PlayerFrame({video,title,onFail}:{video:string;title:string;onFail:()=>void}){
   const box=useRef<HTMLDivElement>(null);
   const [visible,setVisible]=useState(false);
   useEffect(()=>{
@@ -72,9 +72,7 @@ function PlayerFrame({video,title,onFail,intro}:{video:string;title:string;onFai
     let closed=false,player:Player|undefined;
     const fail=()=>{if(!closed)onFail();};
     const timer=window.setTimeout(fail,14000);
-    // Keep the cover art visible briefly before an automatic featured preview.
-    // Manual playback and film details do not wait for the intro.
-    const start=()=>api().then(yt=>{
+    api().then(yt=>{
       if(closed)return;
       const mount=document.createElement('div');host.replaceChildren(mount);
       player=new yt.Player(mount,{videoId:video,host:'https://www.youtube-nocookie.com',width:'100%',height:'100%',
@@ -85,9 +83,8 @@ function PlayerFrame({video,title,onFail,intro}:{video:string;title:string;onFai
           onAutoplayBlocked:()=>clearTimeout(timer),onError:fail,
         }});
     }).catch(fail);
-    const introTimer=window.setTimeout(start,intro?1800:0);
-    return ()=>{closed=true;clearTimeout(introTimer);clearTimeout(timer);player?.destroy();host.replaceChildren();};
-  },[visible,video,onFail,intro]);
+    return ()=>{closed=true;clearTimeout(timer);player?.destroy();host.replaceChildren();};
+  },[visible,video,onFail]);
   return <div ref={box} className="trailer-player" aria-label={title+' trailer'}/>;
 }
 
@@ -97,23 +94,41 @@ const events=new EventTarget();
 function subscribe(fn:()=>void){events.addEventListener('change',fn);return ()=>events.removeEventListener('change',fn);}
 function setStill(value:boolean){still=value;remember(preferenceKey,value?'still':'auto');events.dispatchEvent(new Event('change'));}
 
-export function useTrailer(movie?:Movie,blocked=false,featured=false){
+export function useTrailer(movie?:Movie,blocked=false,featured=false,autoInView=true){
   const imageOnly=useSyncExternalStore(subscribe,()=>still);
   const fast=useSyncExternalStore(monitor,fastConnection);
   const [requested,setRequested]=useState<number>();
+  const [autoReady,setAutoReady]=useState<number>();
+  const [finished,setFinished]=useState<number>();
   const [failed,setFailed]=useState<number>();
   const id=movie?.id;
   const video=movie?.details?.trailer;
   const valid=video&&/^[a-zA-Z0-9_-]{11}$/.test(video);
-  const manual=requested===id;
-  const show=!!valid&&!blocked&&!imageOnly&&failed!==id&&(fast||manual);
-  useEffect(()=>{setRequested(undefined);setFailed(undefined);},[id]);
+  const manual=id!==undefined&&requested===id;
+  const autoEligible=!!valid&&!blocked&&!imageOnly&&fast&&autoInView;
+  const show=!!valid&&!blocked&&!imageOnly&&failed!==id&&
+    (manual||(autoEligible&&(!featured||(autoReady===id&&finished!==id))));
+  useEffect(()=>{setRequested(undefined);setFailed(undefined);setAutoReady(undefined);setFinished(undefined);},[id]);
+  // Keep the film's title, rating and artwork visible before a featured
+  // preview takes over. A preview is short; an explicitly requested trailer
+  // is allowed to play in full. No change to the movie-detail player.
+  useEffect(()=>{
+    if(!featured||!autoEligible||manual||finished===id)return;
+    const timer=window.setTimeout(()=>setAutoReady(id),4200);
+    return ()=>clearTimeout(timer);
+  },[featured,autoEligible,manual,id,finished]);
+  useEffect(()=>{
+    if(!featured||!show||manual)return;
+    const timer=window.setTimeout(()=>setFinished(id),20000);
+    return ()=>clearTimeout(timer);
+  },[featured,show,manual,id]);
+  useEffect(()=>{if(blocked||!autoEligible)setAutoReady(undefined);},[blocked,autoEligible]);
   const fail=useCallback(()=>setFailed(id),[id]);
   const controls=valid&&<div className="trailer-actions">
-    <button type="button" onClick={()=>{if(show){setStill(true);setRequested(undefined);}else{setFailed(undefined);setRequested(id);setStill(false);}}}>
+    <button type="button" onClick={()=>{if(show){setStill(true);setRequested(undefined);}else{setFailed(undefined);setFinished(undefined);setRequested(id);setStill(false);}}}>
       <i className={show?'mode-photo':'mode-play'} aria-hidden="true"/>{show?'Static image':'Play trailer'}
     </button>
     <a href={'https://www.youtube.com/watch?v='+video} target="_blank" rel="noreferrer">View on YouTube ↗</a>
   </div>;
-  return {show,manual:show&&manual,controls,player:show&&video&&movie?<PlayerFrame key={'trailer-'+id} video={video} title={movie.title} onFail={fail} intro={featured&&!manual}/>:null};
+  return {show,manual:show&&manual,controls,player:show&&video&&movie?<PlayerFrame key={'trailer-'+id} video={video} title={movie.title} onFail={fail}/>:null};
 }

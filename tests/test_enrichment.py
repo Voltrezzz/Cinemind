@@ -36,9 +36,33 @@ class EnrichmentTests(unittest.TestCase):
     def test_request_append(self):
         def opener(req,timeout):
             parts=urlparse(req.full_url)
-            self.assertTrue(parts.path.endswith('/movie/1'));self.assertEqual(parse_qs(parts.query)['append_to_response'],['credits,keywords,reviews'])
-            return io.BytesIO(json.dumps(details(1)).encode())
+            self.assertTrue(parts.path.endswith('/movie/1'));self.assertEqual(parse_qs(parts.query)['append_to_response'],['credits,keywords,reviews,videos,watch/providers'])
+            return io.BytesIO(json.dumps({**details(1),"watch/providers":{"results":{}}}).encode())
         self.assertEqual(TMDBClient('secret',opener=opener).movie_details(1)['id'],1)
+
+    def test_media_selection_and_region_isolation(self):
+        row = {"provider_id": 3, "provider_name": "Example", "logo_path": "/a.jpg", "url": "untrusted"}
+        video = {"site":"YouTube","type":"Trailer","key":"a_bcde12345"}
+        data = {**details(1), "videos":{"results":[video,{**video,"key":"ABCDEFGHIJK","official":True},
+            {**video,"key":"javascript:alert(1)","official":True}]},
+            "watch/providers":{"id":1,"results":{"IN":{"flatrate":[row,row],"rent":[{**row,"logo_path":"//bad/a.jpg"}]},
+            "US":{"buy":[row]},"GB":{"free":None}}}}
+        result = normalize_details(1,data)
+        self.assertEqual(result["trailer"],"ABCDEFGHIJK")
+        self.assertEqual(result["providers"]["IN"]["flatrate"],[{"id":3,"name":"Example","logo":"/a.jpg"}])
+        self.assertIsNone(result["providers"]["IN"]["rent"][0]["logo"])
+        self.assertNotIn("buy",result["providers"]["IN"])
+        self.assertNotIn("GB",result["providers"])
+        self.assertIsNone(normalize_details(1,{**data,"videos":{"results":[{**video,"type":"Clip"}]}})["trailer"])
+        self.assertIsNone(normalize_details(1,details(1))["providers"])
+
+    def test_provider_fallback(self):
+        def opener(req,timeout):
+            data = {"id":1,"results":{}} if req.full_url.split("?")[0].endswith("/watch/providers") else details(1)
+            return io.BytesIO(json.dumps(data).encode())
+        client=TMDBClient('secret',opener=opener)
+        self.assertEqual(normalize_details(1,client.movie_details(1))["providers"],{})
+        self.assertEqual(client.requests,2)
 
     def test_public_review_preview_allowlist(self):
         data=details(1);data['reviews']={'results':[{'id':'review-1','author':'Viewer','content':'A thoughtful film. '*30,'author_details':{'rating':8,'username':'not exported'},'created_at':'2026-01-01T12:30:00Z','url':'https://example.invalid'}]*4}

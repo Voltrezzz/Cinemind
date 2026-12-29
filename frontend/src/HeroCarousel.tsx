@@ -1,3 +1,4 @@
+import { useTrailer } from './FilmMedia';
 import { useEffect, useState } from 'react';
 import { AudienceRating, Poster } from './components';
 import type { Movie, Source } from './types';
@@ -22,6 +23,8 @@ export function HeroCarousel({ movies, source, modalOpen, onOpen }: {
   const count = movies.length;
   const activeIndex = count ? index % count : 0;
   const movie = movies[activeIndex];
+  const trailer = useTrailer(movie,modalOpen);
+  useEffect(() => { if (trailer.manual) setPlaying(false); }, [trailer.manual]);
   const rotating = playing && !hovered && !focused && !hidden && !modalOpen && count > 1;
 
   useEffect(() => {
@@ -35,15 +38,15 @@ export function HeroCarousel({ movies, source, modalOpen, onOpen }: {
 
   useEffect(() => {
     if (!rotating) return;
-    const timer = window.setTimeout(() => setIndex((activeIndex + 1) % count), SLIDE_MS);
+    const timer = window.setTimeout(() => setIndex((activeIndex + 1) % count), trailer.show ? 30000 : SLIDE_MS);
     return () => window.clearTimeout(timer);
-  }, [rotating, activeIndex, count]);
+  }, [rotating, activeIndex, count, trailer.show]);
 
   if (!movie) return <section className="hero hero-empty"><div className="hero-content"><h1>Find your next film<span>.</span></h1><p>Explore movies by genre, title or the kind of story you love.</p></div></section>;
 
   function step(direction: number) { setIndex(i => (i % count + direction + count) % count); }
 
-  return <section className={`hero hero-carousel${count > 1 ? ' has-slides' : ''}`} aria-label="Featured movies" aria-roledescription="carousel"
+  return <section className={`hero hero-carousel${trailer.show?' with-trailer':''}${count > 1 ? ' has-slides' : ''}`} aria-label="Featured movies" aria-roledescription="carousel"
     onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
     onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setFocused(false); }}>
     {movie.backdrop_url && <div className="hero-backdrop" key={`backdrop-${movie.id}`} aria-hidden="true" style={{backgroundImage:`linear-gradient(90deg,#101116f7 0%,#101116b0 45%,#10111612 100%),linear-gradient(0deg,#101116 0%,transparent 40%),url("${movie.backdrop_url}")`}}/>}
@@ -54,8 +57,10 @@ export function HeroCarousel({ movies, source, modalOpen, onOpen }: {
       <AudienceRating movie={movie}/>
       <p className="hero-overview">{movie.overview || 'Explore the movie and discover related films.'}</p>
       <button className="primary" onClick={() => onOpen(movie.id)}>Explore film <span aria-hidden="true">›</span></button>
+      {trailer.controls}
     </div>
-    {!movie.backdrop_url && <div className="hero-art" key={`poster-${movie.id}`}><Poster movie={movie}/></div>}
+    {trailer.player}
+    {!trailer.show && !movie.backdrop_url && <div className="hero-art" key={`poster-${movie.id}`}><Poster movie={movie}/></div>}
     {count > 1 && <div className="hero-controls">
       <div className="hero-indicators" aria-label="Choose featured film">
         {movies.map((film, i) => <button key={film.id} className={i === activeIndex ? 'current' : ''} aria-label={`Show ${film.title}`} aria-current={i === activeIndex ? 'true' : undefined} onClick={() => setIndex(i)}><span/></button>)}
@@ -63,7 +68,7 @@ export function HeroCarousel({ movies, source, modalOpen, onOpen }: {
       <div className="hero-transport">
         <span className="hero-count">{activeIndex + 1} / {count}</span>
         <button aria-label="Previous featured movie" onClick={() => step(-1)}>‹</button>
-        <button aria-label={playing ? 'Pause slideshow' : 'Play slideshow'} onClick={() => setPlaying(value => !value)}>{playing ? 'Ⅱ' : '▶'}</button>
+        <button aria-label={playing ? 'Pause slideshow' : 'Play slideshow'} onClick={() => setPlaying(value => !value)}><span aria-hidden="true" className={playing?'pause-icon':'play-icon'}/></button>
         <button aria-label="Next featured movie" onClick={() => step(1)}>›</button>
       </div>
     </div>}

@@ -13,7 +13,7 @@ export interface Movie {
   backdrop_url?: string | null;
   genres: string[];
   source: Source;
-  details?: { runtime:number|null; original_language:string|null; cast:CatalogEntity[]; directors:CatalogEntity[]; keywords:CatalogEntity[]; fetched_at:number; reviews?: TMDBReview[] };
+  details?: { runtime:number|null; original_language:string|null; cast:CatalogEntity[]; directors:CatalogEntity[]; keywords:CatalogEntity[]; fetched_at:number; reviews?: TMDBReview[]; trailer?:string|null; providers?:Record<string,Partial<Record<OfferKind,Provider[]>>>|null };
 }
 export interface TMDBReview { id:string; author:string; excerpt:string; rating:number|null; date:string|null }
 export interface CatalogEntity { id:number; name:string }
@@ -53,3 +53,6 @@ export interface MatrixResult { matchedRatings: number; ready: boolean; items: {
 export interface HybridResult { method: string; items: { movie: Movie; score: number; reason: string }[]; active: string[]; signalCount: number; matchedRatings: number }
 export interface CardResult { movie: Movie; similarity?: number; reason?: string; preference?: Preference }
 export interface GroupItem { movie:Movie; score:number; average:number; least:number; affinities:number[] }
+
+export type OfferKind='flatrate'|'ads'|'free'|'rent'|'buy';
+export interface Provider { id:number; name:string; logo:string|null }

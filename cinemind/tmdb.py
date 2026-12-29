@@ -88,7 +88,16 @@ class TMDBClient:
     def movie_details(self, movie_id: int):
         if type(movie_id) is not int or movie_id <= 0:
             raise ValueError("Invalid TMDB movie ID")
-        return self._get(f"/movie/{movie_id}", {"language": "en-US", "append_to_response": "credits,keywords,reviews"})
+        data = self._get(f"/movie/{movie_id}", {"language": "en-US",
+            "append_to_response": "credits,keywords,reviews,videos,watch/providers"})
+        # Some TMDB responses omit nested append paths. Use the dedicated
+        # endpoint in that case without losing the rest of the film details.
+        if "watch/providers" not in data:
+            try:
+                data["watch/providers"] = self._get(f"/movie/{movie_id}/watch/providers", {})
+            except TMDBError:
+                pass
+        return data
 
     @staticmethod
     def normalize(item: dict, genres: dict[int, str]) -> Movie:

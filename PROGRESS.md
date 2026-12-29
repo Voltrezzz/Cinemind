@@ -271,3 +271,10 @@ Phase 5 is extractive, retrieval-grounded and deterministic; it does not use an 
 - [x] Live site smoke: 585 real movies, redesigned filters, no redundant TMDB banner, 4.5-star guest draft without community mutation, three Interstellar TMDB review previews, no friend section for a guest, and enabled account sign-in.
 - [x] Brevo account verified and custom SMTP saved in Supabase. Dedicated key expires 2027-12-26 or after 90 days of inactivity; rotate before expiry. Only encrypted server-side configuration contains the key.
 - [ ] Owner will test verified signup later; first transactional email, real authentication, multi-account ratings and friendship flows still need end-to-end confirmation.
+
+## Phase 34 - Where to watch, trailer previews and personalized Discover
+
+- TMDB detail ingestion selects a YouTube trailer, preferring official uploads. JustWatch availability via TMDB is grouped by subscription, free, ads, rental and purchase for India (default), US, UK, Canada, Australia, Singapore and UAE. The date is the snapshot time. Links open TMDB for current options. Details become eligible for refresh after seven days.
+- The hero and movie dialog use a single visible YouTube player with native sound controls. Autoplay starts muted when network estimates indicate 4G, at least 5 Mbps and at most 200 ms RTT. Reduced motion, data saving, missing estimates and a remembered static-image preference suppress autoplay. Missing trailers keep the artwork. Failed embeds retain a YouTube link.
+- After a rating, Discover reuses the hybrid ranker to blend content, audience overlap, latent factors and popularity across available signals. It excludes library entries, separates draft and member inputs, and shows up to eight picks on the unfiltered first page. Three stars is neutral for content matching.
+- Search includes editable prompts and a choice of hybrid or keyword retrieval. The account panel, filters and slideshow controls share the red and white theme.

@@ -89,10 +89,9 @@ class SecurityMiddleware:
                 if private:
                     security[b"cache-control"] = b"no-store"
                 if path == "/":
-                    # Both the shipped static fallback and React build use local
-                    # scripts and TMDB images. The separate API docs use their
-                    # own assets and are not subject to this frontend CSP.
-                    security[b"content-security-policy"] = (b"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                    # Allow only the YouTube player API and its player frames
+                    # alongside local scripts and TMDB images.
+                    security[b"content-security-policy"] = (b"default-src 'self'; script-src 'self' https://www.youtube.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'self' 'unsafe-inline'; "
                         b"img-src 'self' https://image.tmdb.org https://www.themoviedb.org data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
                 values = [(k, v) for k, v in values if k.lower() not in security]
                 message = {**message, "headers": values + list(security.items())}

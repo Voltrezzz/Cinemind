@@ -24,9 +24,13 @@ def main(url):
     enriched = [m for m in data["movies"] if "details" in m]
     if "enrichment" in data:
         assert 0 < data["enrichment"]["covered"] == len(enriched) <= len(data["movies"])
+        trailers = [m for m in enriched if m["details"].get("trailer")]
+        india = [m for m in enriched if (m["details"].get("providers") or {}).get("IN")]
+        print(f"Catalog coverage: {len(trailers)} trailers, {len(india)} Indian listings, {len(enriched)} films")
+        assert trailers and india
         for movie in enriched:
             detail = movie["details"]
-            assert set(detail) in ({"runtime", "original_language", "cast", "directors", "keywords", "fetched_at"}, {"runtime", "original_language", "cast", "directors", "keywords", "fetched_at", "reviews"})
+            assert set(detail) - {"trailer","providers"} in ({"runtime", "original_language", "cast", "directors", "keywords", "fetched_at"}, {"runtime", "original_language", "cast", "directors", "keywords", "fetched_at", "reviews"})
             for field in ("cast", "directors", "keywords"):
                 assert all(set(entity) == {"id", "name"} and entity["id"] > 0 and entity["name"] for entity in detail[field])
             if "reviews" in detail:
@@ -74,7 +78,49 @@ def main(url):
         assert all(row["movie_id"] in catalog_ids and row["movie_id"] != int(seed) and row["co_likes"] >= 5 and 0 < row["score"] <= 1 for row in rows)
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
+        # Use the actual snapshot but exercise the playback lifecycle without
+        # making CI depend on YouTube, network speed, or autoplay policies.
+        media = browser.new_page(viewport={"width": 1440, "height": 1000})
+        media.add_init_script("""
+            Object.defineProperty(navigator,'connection',{value:Object.assign(new EventTarget(),
+              {effectiveType:'4g',downlink:10,rtt:50,saveData:false})});
+            window.steps=[];
+            window.YT={Player:class {
+              constructor(node,opts) {
+                this.mute=()=>steps.push('mute');
+                this.playVideo=()=>{steps.push('play');opts.events.onStateChange({data:1});};
+                this.destroy=()=>steps.push('destroy');
+                opts.events.onReady({target:this});
+              }
+            }};
+        """)
+        media.goto(url)
+        hero = media.locator(".hero-carousel")
+        expect(hero.locator(".hero-indicators button")).to_have_count(6)
+        hero.get_by_role("button",name="Pause slideshow").click()
+        for dot in hero.locator(".hero-indicators button").all():
+            dot.click()
+            if hero.locator(".trailer-player").count():
+                break
+        expect(hero.locator(".trailer-player")).to_be_visible()
+        media.wait_for_function("steps.includes('play')")
+        assert media.evaluate("steps.slice(0,2)") == ["mute","play"]
+        hero.get_by_role("button",name="Static image").click()
+        expect(hero.locator(".trailer-player")).to_have_count(0)
+        hero.get_by_role("button",name="Explore film").click()
+        film = media.get_by_role("dialog")
+        expect(film.locator(".trailer-player")).to_have_count(0)
+        expect(film.get_by_role("link",name="View on YouTube")).to_be_visible()
+        film.get_by_role("button",name="Play trailer").click()
+        expect(film.locator(".trailer-player")).to_be_visible()
+        expect(hero.locator(".trailer-player")).to_have_count(0)
+        film.get_by_role("button",name="Static image").click()
+        expect(film.get_by_label("Streaming country")).to_have_value("IN")
+        film.get_by_label("Streaming country").select_option("GB")
+        expect(film.get_by_label("Streaming country")).to_have_value("GB")
+        media.close()
         unconfigured = browser.new_page()
+        unconfigured.add_init_script("localStorage.setItem('cinemind-trailer-mode','still')")
         unconfigured.context.route("**/supabase-config.json",lambda route:route.fulfill(status=404,body="Not configured"))
         unconfigured.goto(url)
         expect(unconfigured.locator(".movie-card")).to_have_count(24)
@@ -86,6 +132,7 @@ def main(url):
         expect(unconfigured.get_by_role("region",name="Account").get_by_role("button",name="Sign in",exact=True)).to_be_disabled()
         unconfigured.close()
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
+        page.add_init_script("localStorage.setItem('cinemind-trailer-mode','still')")
         provider=SupabaseFixture()
         provider.attach(page.context)
         errors, api_calls = [], []
@@ -104,6 +151,7 @@ def main(url):
         guest_dialog=page.get_by_role("dialog")
         guest_dialog.get_by_role("button",name="4.5 stars",exact=True).click()
         expect(guest_dialog.get_by_role("button",name="4.5 stars",exact=True)).to_have_attribute("aria-pressed","true")
+        expect(page.locator(".taste-pick").first).to_be_attached()
         assert not provider.preferences['alice'], "Guest draft must remain private"
         expect(guest_dialog.get_by_role("region",name="Friends who rated this film")).to_have_count(0)
         expect(guest_dialog.get_by_role("region",name="TMDB reviews")).to_be_visible()

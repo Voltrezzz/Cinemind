@@ -212,6 +212,9 @@ export const client = {
     if (!isCatalog&&!hostedSnapshot) return {matchedRatings:0,ready:false,items:[]};
     return rankMatrix(await staticData(), await modelPreferences(), 24) as unknown as MatrixResult;
   },
+  async discoverPicks(prefs: Preferences): Promise<HybridResult> {
+    return rankHybrid(await staticData(), prefs, 8) as unknown as HybridResult;
+  },
   async hybrid(): Promise<HybridResult> {
     return rankHybrid(await staticData(), await modelPreferences(), 24) as unknown as HybridResult;
   },

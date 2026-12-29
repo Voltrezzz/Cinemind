@@ -1,3 +1,4 @@
+import { useTrailer, WatchOptions } from './FilmMedia';
 import { useEffect, useRef, useState } from 'react';
 import { client, isDemo } from './client';
 import { entityLabel } from '../../web/knowledge_graph.mjs';
@@ -74,6 +75,7 @@ export function MovieDialog({ id, profile, preference, onSave, onOpen, onClose, 
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [movie, setMovie] = useState<Movie>();
+  const trailer = useTrailer(movie);
   const [items, setItems] = useState<SimilarItem[]>([]);
   const [audience, setAudience] = useState<AudienceItem[]>([]);
   const [connections,setConnections]=useState<GraphItem[]>([]);
@@ -121,10 +123,12 @@ export function MovieDialog({ id, profile, preference, onSave, onOpen, onClose, 
     {loading && <p className="dialog-loading" role="status">Loading movie details…</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {movie && <>
+      {trailer.show&&<div className="detail-player">{trailer.player}{trailer.controls}</div>}
       <div className="detail-heading" style={movie.backdrop_url ? {backgroundImage:`linear-gradient(90deg, #12141cea, #12141c80), linear-gradient(0deg,#12141c,transparent),url("${movie.backdrop_url}")`} : undefined}>
-        <Poster movie={movie}/><div className="detail-copy"><div className="meta-row"><span>{movie.release_year ?? 'Year unknown'}</span><span>{movie.source === 'tmdb' ? 'TMDB' : 'Demo film'}</span></div><h2 id="movie-title">{movie.title}</h2><div className="genre-row">{movie.genres.map(g=><span key={g}>{g}</span>)}</div><AudienceRating movie={movie}/><p>{movie.overview || 'No synopsis available.'}</p>{movie.details&&<div className="detail-metadata">{movie.details.runtime&&<p><strong>Runtime:</strong> {movie.details.runtime} min</p>}{movie.details.directors.length>0&&<p><strong>Directed by:</strong> {movie.details.directors.map(e=>e.name).join(', ')}</p>}{movie.details.cast.length>0&&<p><strong>Cast:</strong> {movie.details.cast.slice(0,6).map(e=>e.name).join(', ')}</p>}{movie.details.keywords.length>0&&<p><strong>Keywords:</strong> {movie.details.keywords.slice(0,8).map(e=>e.name).join(', ')}</p>}</div>}</div>
+        <Poster movie={movie}/><div className="detail-copy"><div className="meta-row"><span>{movie.release_year ?? 'Year unknown'}</span><span>{movie.source === 'tmdb' ? 'TMDB' : 'Demo film'}</span></div><h2 id="movie-title">{movie.title}</h2><div className="genre-row">{movie.genres.map(g=><span key={g}>{g}</span>)}</div><AudienceRating movie={movie}/>{!trailer.show&&trailer.controls}<p>{movie.overview || 'No synopsis available.'}</p>{movie.details&&<div className="detail-metadata">{movie.details.runtime&&<p><strong>Runtime:</strong> {movie.details.runtime} min</p>}{movie.details.directors.length>0&&<p><strong>Directed by:</strong> {movie.details.directors.map(e=>e.name).join(', ')}</p>}{movie.details.cast.length>0&&<p><strong>Cast:</strong> {movie.details.cast.slice(0,6).map(e=>e.name).join(', ')}</p>}{movie.details.keywords.length>0&&<p><strong>Keywords:</strong> {movie.details.keywords.slice(0,8).map(e=>e.name).join(', ')}</p>}</div>}</div>
       </div>
       <div className="detail-body">
+        <WatchOptions movie={movie}/>
         <section className="preference-panel" aria-label="Your preferences"><div><h3>Your rating</h3><RatingStars value={preference.rating} disabled={saving} onChange={rating=>persist({...preference,rating})}/><div className="rating-caption">{preference.rating!==null ? `${preference.rating}/5` : 'Not rated'} {preference.rating!==null && <button className="text-button" disabled={saving} onClick={()=>persist({...preference,rating:null})}>Clear</button>}</div>{!profile&&<div className="guest-rating"><p className="muted">Choose your stars now. This draft stays private until you sign in.</p><button className="secondary" onClick={()=>onRequireAuth(id)}>Save to account</button></div>}</div>
           {profile && <button className={`secondary ${preference.watchlisted?'selected':''}`} aria-pressed={preference.watchlisted} disabled={saving} onClick={()=>persist({...preference,watchlisted:!preference.watchlisted})}>{preference.watchlisted ? '✓ In your watchlist' : '+ Watchlist'}</button>}
           {profile && <button className={`secondary ${preference.seen?'selected':''}`} aria-pressed={!!preference.seen} disabled={saving} onClick={()=>persist({...preference,seen:!preference.seen})}>{preference.seen?'✓ Seen this film':'Seen this film'}</button>}

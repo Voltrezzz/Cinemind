@@ -84,6 +84,7 @@ def main(url):
         media.add_init_script("""
             Object.defineProperty(navigator,'connection',{value:Object.assign(new EventTarget(),
               {effectiveType:'4g',downlink:10,rtt:50,saveData:false})});
+            localStorage.setItem('cinemind-trailer-mode','auto'); // legacy preference
             window.steps=[];
             window.YT={Player:class {
               constructor(node,opts) {
@@ -107,8 +108,13 @@ def main(url):
         expect(hero.locator(".trailer-actions")).to_have_count(1)
         expect(hero.locator(".hero-overview")).to_be_visible()
         expect(hero.locator(".trailer-player")).to_have_count(0)
+        # A fast connection and a legacy autoplay setting must not start playback.
+        media.wait_for_timeout(4500)
+        expect(hero.locator(".trailer-player")).to_have_count(0)
+        assert not media.evaluate("steps"), "Artwork must be the default before manual playback"
         initial_cover = hero.locator(".hero-cover").bounding_box()
         initial_hero = hero.bounding_box()
+        hero.get_by_role("button",name="Play trailer",exact=True).click()
         expect(hero.locator(".trailer-player")).to_be_visible(timeout=10000)
         assert abs(initial_cover["height"] - hero.locator(".hero-cover").bounding_box()["height"]) <= 1
         assert abs(initial_hero["height"] - hero.bounding_box()["height"]) <= 1
@@ -139,6 +145,8 @@ def main(url):
         hero.get_by_role("button",name="Explore film").click()
         film = media.get_by_role("dialog")
         expect(film.locator(".trailer-player")).to_have_count(0)
+        media.wait_for_timeout(1200)
+        expect(film.locator(".trailer-player")).to_have_count(0)
         expect(film.get_by_role("link",name="View on YouTube")).to_be_visible()
         film.get_by_role("button",name="Play trailer").click()
         expect(film.locator(".trailer-player")).to_be_visible()
@@ -149,7 +157,6 @@ def main(url):
         expect(film.get_by_label("Streaming country")).to_have_value("GB")
         media.close()
         unconfigured = browser.new_page()
-        unconfigured.add_init_script("localStorage.setItem('cinemind-trailer-mode','still')")
         unconfigured.context.route("**/supabase-config.json",lambda route:route.fulfill(status=404,body="Not configured"))
         unconfigured.goto(url)
         expect(unconfigured.locator(".movie-card")).to_have_count(24)
@@ -161,7 +168,6 @@ def main(url):
         expect(unconfigured.get_by_role("region",name="Account").get_by_role("button",name="Sign in",exact=True)).to_be_disabled()
         unconfigured.close()
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
-        page.add_init_script("localStorage.setItem('cinemind-trailer-mode','still')")
         provider=SupabaseFixture()
         provider.attach(page.context)
         errors, api_calls = [], []
@@ -331,7 +337,6 @@ def main(url):
         page.get_by_role("button",name="Send request").click()
         expect(page.get_by_text("Pending acceptance")).to_be_visible()
         bob=browser.new_page(viewport={"width":1280,"height":900})
-        bob.add_init_script("localStorage.setItem('cinemind-trailer-mode','still')")
         provider.attach(bob.context)
         bob.goto(url)
         login(bob,"bob")

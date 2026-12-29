@@ -32,7 +32,7 @@ export function HeroCarousel({ movies, source, modalOpen, onOpen }: {
     observer.observe(cover);
     return ()=>observer.disconnect();
   },[count>0]);
-  const trailer = useTrailer(movie,modalOpen||hidden,true,inView);
+  const trailer = useTrailer(movie,modalOpen||hidden);
   useEffect(() => { if (trailer.manual) setPlaying(false); }, [trailer.manual]);
   const rotating = inView && playing && !hovered && !focused && !hidden && !modalOpen && count > 1;
 

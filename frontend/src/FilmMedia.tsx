@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Movie, OfferKind } from './types';
 
 const regions = {IN:'India', US:'United States', GB:'United Kingdom', CA:'Canada', AU:'Australia', SG:'Singapore', AE:'United Arab Emirates'};
@@ -24,17 +24,6 @@ export function WatchOptions({movie}:{movie:Movie}){
   </section>;
 }
 
-type NetInfo=EventTarget & {effectiveType?:string;downlink?:number;saveData?:boolean;rtt?:number};
-const network=(navigator as Navigator & {connection?:NetInfo}).connection;
-const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-function fastConnection(){
-  return !!network && !network.saveData && !motion.matches && network.effectiveType==='4g'
-    && (network.downlink??0)>=5 && (network.rtt??0)<=200;
-}
-function monitor(fn:()=>void){
-  network?.addEventListener('change',fn);motion.addEventListener('change',fn);
-  return ()=>{network?.removeEventListener('change',fn);motion.removeEventListener('change',fn);};
-}
 type Player={mute:()=>void;playVideo:()=>void;destroy:()=>void};
 type PlayerAPI={Player:new (node:HTMLElement,options:Record<string,unknown>)=>Player};
 type YouTubeWindow=Window & {YT?:PlayerAPI;onYouTubeIframeAPIReady?:()=>void};
@@ -88,47 +77,21 @@ function PlayerFrame({video,title,onFail}:{video:string;title:string;onFail:()=>
   return <div ref={box} className="trailer-player" aria-label={title+' trailer'}/>;
 }
 
-const preferenceKey='cinemind-trailer-mode';
-let still=read(preferenceKey)==='still';
-const events=new EventTarget();
-function subscribe(fn:()=>void){events.addEventListener('change',fn);return ()=>events.removeEventListener('change',fn);}
-function setStill(value:boolean){still=value;remember(preferenceKey,value?'still':'auto');events.dispatchEvent(new Event('change'));}
-
-export function useTrailer(movie?:Movie,blocked=false,featured=false,autoInView=true){
-  const imageOnly=useSyncExternalStore(subscribe,()=>still);
-  const fast=useSyncExternalStore(monitor,fastConnection);
+// Trailer playback is an explicit single-film choice. Opening another film,
+// switching slides or reloading always starts with artwork.
+export function useTrailer(movie?:Movie,blocked=false){
   const [requested,setRequested]=useState<number>();
-  const [autoReady,setAutoReady]=useState<number>();
-  const [finished,setFinished]=useState<number>();
-  const [failed,setFailed]=useState<number>();
   const id=movie?.id;
   const video=movie?.details?.trailer;
   const valid=video&&/^[a-zA-Z0-9_-]{11}$/.test(video);
-  const manual=id!==undefined&&requested===id;
-  const autoEligible=!!valid&&!blocked&&!imageOnly&&fast&&autoInView;
-  const show=!!valid&&!blocked&&!imageOnly&&failed!==id&&
-    (manual||(autoEligible&&(!featured||(autoReady===id&&finished!==id))));
-  useEffect(()=>{setRequested(undefined);setFailed(undefined);setAutoReady(undefined);setFinished(undefined);},[id]);
-  // Keep the film's title, rating and artwork visible before a featured
-  // preview takes over. A preview is short; an explicitly requested trailer
-  // is allowed to play in full. No change to the movie-detail player.
-  useEffect(()=>{
-    if(!featured||!autoEligible||manual||finished===id)return;
-    const timer=window.setTimeout(()=>setAutoReady(id),4200);
-    return ()=>clearTimeout(timer);
-  },[featured,autoEligible,manual,id,finished]);
-  useEffect(()=>{
-    if(!featured||!show||manual)return;
-    const timer=window.setTimeout(()=>setFinished(id),20000);
-    return ()=>clearTimeout(timer);
-  },[featured,show,manual,id]);
-  useEffect(()=>{if(blocked||!autoEligible)setAutoReady(undefined);},[blocked,autoEligible]);
-  const fail=useCallback(()=>setFailed(id),[id]);
+  const show=!!valid&&!blocked&&id!==undefined&&requested===id;
+  useEffect(()=>{setRequested(undefined);},[id,blocked]);
+  const fail=useCallback(()=>setRequested(current=>current===id?undefined:current),[id]);
   const controls=valid&&<div className="trailer-actions">
-    <button type="button" onClick={()=>{if(show){setStill(true);setRequested(undefined);}else{setFailed(undefined);setFinished(undefined);setRequested(id);setStill(false);}}}>
+    <button type="button" onClick={()=>setRequested(show?undefined:id)}>
       <i className={show?'mode-photo':'mode-play'} aria-hidden="true"/>{show?'Static image':'Play trailer'}
     </button>
     <a href={'https://www.youtube.com/watch?v='+video} target="_blank" rel="noreferrer">View on YouTube ↗</a>
   </div>;
-  return {show,manual:show&&manual,controls,player:show&&video&&movie?<PlayerFrame key={'trailer-'+id} video={video} title={movie.title} onFail={fail}/>:null};
+  return {show,manual:show,controls,player:show&&video&&movie?<PlayerFrame key={'trailer-'+id} video={video} title={movie.title} onFail={fail}/>:null};
 }

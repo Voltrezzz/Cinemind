@@ -83,6 +83,12 @@ async function modelPreferences():Promise<Preferences>{
   return Object.fromEntries(items.map(({movie,rating,watchlisted,seen})=>[movie.id,{rating,watchlisted,seen}]));
 }
 
+function localAvatarKey(name:string){return 'cinemind-avatar-'+(isDemo?'demo-':'api-')+name;}
+function withLocalAvatar(profile:Profile) {
+  try{return {...profile,avatar:localStorage.getItem(localAvatarKey(profile.username))??''};}
+  catch{return profile;}
+}
+
 export const client = {
   async groupCatalog():Promise<Movie[]> {return isStatic||hostedSnapshot?(await staticData()).movies:[];},
   async group(seeds:number[]):Promise<GroupItem[]> {return rankGroup(await staticData(),seeds,8) as GroupItem[];},
@@ -141,15 +147,21 @@ export const client = {
     return spellerFor(data.movies).suggest(q);
   },
   async profile(): Promise<Profile | null> {
-    if (isDemo) return { username: 'Local viewer' };
+    if (isDemo) return withLocalAvatar({ username: 'Local viewer' });
     if (isCatalog) return supabaseAccounts.profile();
-    try { return await privateRequest<Profile>('/api/me'); } catch { return null; }
+    try { return withLocalAvatar(await privateRequest<Profile>('/api/me')); } catch { return null; }
   },
   async accountsConfigured():Promise<boolean> {return !isCatalog || supabaseAccounts.configured();},
   subscribeAccount(onChange:(identity:string|null)=>void):()=>void {return isCatalog?supabaseAccounts.subscribe(onChange):()=>{};},
-  auth(mode: 'login' | 'register', username: string, password: string, email = ''): Promise<Profile|null> {
-    if(isCatalog)return supabaseAccounts.auth(mode,username,password,email);
-    return privateRequest(`/api/auth/${mode}`, 'POST', { username, password });
+  async auth(mode: 'login' | 'register', username: string, password: string, email = '',avatar=''): Promise<Profile|null> {
+    if(isCatalog)return supabaseAccounts.auth(mode,username,password,email,avatar);
+    const profile=await privateRequest<Profile>(`/api/auth/${mode}`, 'POST', { username, password });
+    if(mode==='register'&&avatar)try{localStorage.setItem(localAvatarKey(profile.username),avatar);}catch{/* account is still registered */}
+    return withLocalAvatar(profile);
+  },
+  async saveAvatar(profile:Profile,avatar:string){
+    if(isCatalog)return supabaseAccounts.saveAvatar(avatar);
+    localStorage.setItem(localAvatarKey(profile.username),avatar);
   },
   async signOut(): Promise<void> {
     if(isCatalog)return supabaseAccounts.signOut();

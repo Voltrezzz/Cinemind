@@ -19,6 +19,7 @@ class SupabaseFixture:
         self.preferences = {}
         self.friendships = {}
         self.suggestions = {}
+        self.avatars = {}
         self.tokens = {}
         self.add_user("alice", "00000000-0000-4000-8000-000000000011")
         self.add_user("bob", "00000000-0000-4000-8000-000000000012")
@@ -70,7 +71,11 @@ class SupabaseFixture:
         if path == "/auth/v1/signup":
             # Simulate email confirmation enabled, no session yet.
             name=body["data"]["username"]
-            return send(self.add_user(name,"00000000-0000-4000-8000-000000000013"))
+            if len(body["password"]) < 8:
+                return send({"message":"Password too short"},400)
+            user=self.add_user(name,"00000000-0000-4000-8000-000000000013")
+            user["user_metadata"].update(body["data"])
+            return send(user)
         bearer = request.headers.get("authorization","").removeprefix("Bearer ")
         name = self.tokens.get(bearer)
         if path == "/auth/v1/logout":
@@ -86,6 +91,14 @@ class SupabaseFixture:
                 "distribution":[{"rating":n/2,"count":ratings.count(n/2)} for n in range(1,11)]})
         if not name:
             return send({"message":"Sign in first","code":"42501"},401)
+        if rpc == "avatar":
+            return send(self.avatars.get(name))
+        if rpc == "save_avatar":
+            self.avatars[name]=body["p_avatar"]
+            return send()
+        if path == "/rest/v1/cinemind_avatars" and body.get("user_id")==self.users[name]["id"]:
+            self.avatars.setdefault(name,body["avatar"])
+            return send()
         if rpc == "me":
             return send({"username":name,"id":self.users[name]["id"]})
         if rpc == "preferences":

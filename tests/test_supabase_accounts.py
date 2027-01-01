@@ -48,6 +48,8 @@ class PostgreSQLAccountsTests(unittest.TestCase):
         sql = Path("supabase/migrations/202612260001_accounts.sql").read_text(encoding="utf-8")
         conn.execute(sql)
         conn.execute(Path("supabase/migrations/202612270001_film_diary.sql").read_text(encoding="utf-8"))
+        conn.execute("grant usage on schema auth to authenticated")
+        conn.execute(Path("supabase/migrations/202701010001_avatars.sql").read_text(encoding="utf-8"))
         for uid, name in [(self.ALICE,"Alice"),(self.BOB,"bob"),(self.EVE,"eve")]:
             conn.execute("insert into auth.users values (%s,%s)", (uid,Jsonb({"username":name})))
         with self.assertRaises(psycopg.errors.UniqueViolation):
@@ -74,6 +76,25 @@ class PostgreSQLAccountsTests(unittest.TestCase):
                 call("friend_ratings",42)
             as_user(self.ALICE)
             self.assertEqual(call("me")["username"],"alice")
+            self.assertIsNone(call("avatar"))
+            call("save_avatar","icon:tony")
+            call("save_avatar","icon:tyler")
+            self.assertEqual(call("avatar"),"icon:tyler")
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                call("save_avatar","data:image/webp;base64,"+"A"*65536)
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                call("save_avatar","https://example.invalid/tracking.gif")
+            as_user(self.BOB)
+            self.assertIsNone(call("avatar"))
+            self.assertEqual(conn.execute("select count(*) from public.cinemind_avatars").fetchone()[0],0)
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                conn.execute("insert into public.cinemind_avatars values (%s,'icon:neo')",(self.EVE,))
+            as_user()
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                call("avatar")
+            as_user(self.ALICE)
+            call("save_avatar","")
+            self.assertEqual(call("avatar"),"")
             with self.assertRaises(psycopg.errors.InsufficientPrivilege):
                 conn.execute("select * from cinemind_private.preferences")
             with self.assertRaises(psycopg.errors.InvalidParameterValue):

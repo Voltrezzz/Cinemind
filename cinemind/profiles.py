@@ -80,8 +80,8 @@ class Profiles:
 
     def register(self, username, password):
         username = username.strip().lower()
-        if not re.fullmatch(r"[a-z0-9_]{3,32}", username) or not 12 <= len(password) <= 128:
-            raise ValueError("Use a 3-32 character username and a 12-128 character password")
+        if not re.fullmatch(r"[a-z0-9_]{3,32}", username) or not 8 <= len(password) <= 128:
+            raise ValueError("Use a 3-32 character username and an 8-128 character password")
         salt = secrets.token_hex(16)
         ident = secrets.token_hex(16)
         digest = password_hash(password, salt)

@@ -1,6 +1,6 @@
 export type Source = 'tmdb' | 'demo';
 export type Sort = 'popular' | 'rating' | 'newest' | 'title';
-export type View = 'discover' | 'personal' | 'library' | 'watched' | 'friends' | 'profile';
+export type View = 'discover' | 'personal' | 'library' | 'watched' | 'friends' | 'night' | 'profile';
 
 export interface Movie {
   id: number;
@@ -22,7 +22,7 @@ export interface Filters { q: string; genre: string; year: string; min_rating: s
 export interface CatalogPage { items: Movie[]; total: number; page: number; total_pages: number }
 export interface Preference { rating: number | null; watchlisted: boolean; seen?:boolean; rated_at?:number|null; updated_at?:number }
 export type Preferences = Record<number, Preference>;
-export interface Profile { username: string; id?: string }
+export interface Profile { username: string; id?: string; avatar?: string }
 export interface CommunityRatings { count:number; mean:number|null; distribution:{rating:number;count:number}[] }
 export type FriendAction = 'request'|'accept'|'remove';
 export interface Friend { username:string; status:'accepted'|'incoming'|'outgoing' }

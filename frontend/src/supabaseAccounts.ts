@@ -49,6 +49,31 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}, signal?:
   return data as T;
 }
 
+// Photos never enter auth metadata or access tokens. While email confirmation
+// is pending, keep one cropped draft for the new user ID on this device.
+const pendingKey='cinemind-pending-avatar';
+async function accountAvatar(db:SupabaseClient,id:string,initial:unknown){
+  const fallback=typeof initial==='string'&&initial.startsWith('icon:')?initial:'';
+  let saved:string|null;
+  try{saved=await rpc<string|null>('cinemind_avatar');}catch{return fallback;}
+  try{
+    const raw=localStorage.getItem(pendingKey);
+    if(!raw)return saved??fallback;
+    const draft=JSON.parse(raw);
+    if(draft.expires<Date.now())localStorage.removeItem(pendingKey);
+    else if(draft.id===id){
+      if(saved==null){
+        // RLS checks the explicit ID as well, even if another tab switches users.
+        const {error}=await db.from('cinemind_avatars').insert({user_id:id,avatar:draft.avatar});
+        if(error)return fallback;
+        saved=draft.avatar;
+      }
+      localStorage.removeItem(pendingKey);
+    }
+  }catch{/* a blocked browser store must not prevent sign-in */}
+  return saved??fallback;
+}
+
 export const supabaseAccounts = {
   async configured() { return Boolean(await available()); },
   async profile(): Promise<Profile | null> {
@@ -59,26 +84,37 @@ export const supabaseAccounts = {
     if (!data.session) return null;
     // The backend resolves the caller from the verified JWT, never from a
     // client-supplied username or user ID.
-    return rpc<Profile>('cinemind_me');
+    const user=data.session.user;
+    const [profile,avatar]=await Promise.all([rpc<Profile>('cinemind_me'),
+      accountAvatar(db,user.id,user.user_metadata?.cinemind_icon)]);
+    return {...profile,avatar};
   },
-  async auth(mode: 'login' | 'register', username: string, password: string, email: string): Promise<Profile | null> {
+  async auth(mode: 'login' | 'register', username: string, password: string, email: string, avatar: string): Promise<Profile | null> {
     const db = await required();
     const address = email.trim();
     if (mode === 'register') {
       const handle = username.trim().toLowerCase();
       if (!/^[a-z0-9_]{3,32}$/.test(handle)) throw new Error('Use 3–32 letters, digits or underscores for your username.');
-      if (password.length < 12) throw new Error('Choose a password with at least 12 characters.');
+      if (Array.from(password).length < 8) throw new Error('Choose a password with at least 8 characters.');
       const { data, error } = await db.auth.signUp({
         email: address, password,
-        options: { data: { username: handle }, emailRedirectTo: new URL('.', window.location.href).href },
+        options: { data: { username: handle,cinemind_icon:avatar.startsWith('icon:')?avatar:'' }, emailRedirectTo: new URL('.', window.location.href).href },
       });
       if (error) throw new Error(error.message.includes('Database error') ? 'Could not create account. Try a different username.' : error.message);
+      if(data.user&&avatar.startsWith('data:')){
+        try{
+          localStorage.setItem(pendingKey,JSON.stringify({id:data.user.id,avatar,expires:Date.now()+86400000}));
+        }catch{/* after confirmation the photo can still be added in Profile */}
+      }
       if (!data.session) return null; // email confirmation is required
     } else {
       const { error } = await db.auth.signInWithPassword({ email: address, password });
       if (error) throw new Error(error.message);
     }
-    return rpc<Profile>('cinemind_me');
+    return supabaseAccounts.profile();
+  },
+  async saveAvatar(avatar:string) {
+    await rpc<void>('cinemind_save_avatar',{p_avatar:avatar});
   },
   async signOut() {
     const db = await required();

@@ -130,7 +130,7 @@ def exercise(browser, url, demo, output):
     page.get_by_role("button", name="Watched",exact=True).click()
     expect(title).to_be_visible()
     page.get_by_role("button", name="For you").click()
-    expect(page.locator("#meaning-query")).to_have_count(0)
+    expect(page.locator("#meaning-query")).to_be_visible()
     expect(page.locator(".hero-carousel")).to_have_count(0)
     expect(page.get_by_role("heading", name="Recommended for you")).to_be_visible()
     expect(page.locator(".movie-card").first).to_be_visible()

@@ -42,12 +42,15 @@ before expiration. No paid service or domain was purchased.
    securely; it is never needed in the frontend.
 2. In SQL Editor run the complete
    [accounts migration](../supabase/migrations/202612260001_accounts.sql)
-   once on the new dedicated project. Verify the functions and tables exist.
+   once on the new dedicated project. Then run the
+   [film diary migration](../supabase/migrations/202612270001_film_diary.sql)
+   and the [avatar migration](../supabase/migrations/202701010001_avatars.sql)
+   in order. Verify that the functions and tables exist.
    Prefer the Supabase migration tool when available.
 3. In Authentication, keep Email/password signups and email confirmation
    enabled. Set the Site URL and permitted redirect URL to
    `https://voltrezzz.github.io/Cinemind/`. Set a minimum password length of
-   12 in the provider settings as well as the UI.
+   8 in the provider settings as well as the UI. Longer passwords are supported.
 4. Configure a custom SMTP provider in Authentication before public registration.
    Supabase's built-in test SMTP is restricted to team addresses. See
    [official SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp).
@@ -97,3 +100,18 @@ access. Anonymous users may execute the community aggregate, but not the
 preference-writing RPC; authenticated users may execute that RPC. The initial
 community count for TMDB film 157336 is zero. This verifies live schema and
 grants, not email delivery or an authenticated friend workflow.
+
+## Profile pictures
+
+Members choose one of 12 built-in movie icons or crop a JPG, PNG or WebP
+photo of up to 5 MB. The browser draws a 256 × 256 thumbnail and discards the
+original. The database caps the encoded thumbnail at 64 KiB. Row-level
+security restricts reads and writes to the signed-in owner. A blank value
+restores the initial avatar and overrides any icon selected at registration.
+
+Only an icon ID can go into signup metadata. When a photo is chosen before
+email confirmation, the browser stages one pending thumbnail for up to 24
+hours. On sign-in from the same browser, the app checks the ID, expiry and
+existing avatar before inserting. Members who confirm on another device can
+use **Profile → Edit avatar** there. Standalone demo and local API builds
+keep pictures in browser storage, scoped by username.

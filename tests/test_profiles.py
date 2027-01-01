@@ -28,7 +28,9 @@ class ProfileTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.profiles.register("bad name", "example-password-123")
         with self.assertRaises(ValueError):
-            self.profiles.register("validname", "short")
+            self.profiles.register("validname", "1234567")
+        self.profiles.register("validname", "8charPwd")
+        self.assertTrue(self.profiles.authenticate("validname", "8charPwd"))
         with self.db.connection() as conn:
             salt, digest = conn.execute("SELECT salt, password_hash FROM profiles").fetchone()
         self.assertEqual(len(salt), 32)
